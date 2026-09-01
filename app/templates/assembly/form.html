@@ -1,0 +1,241 @@
+{% extends "base.html" %}
+{% from "_macros.html" import asm_badge, condition_badge, product_datalist, product_key, empty %}
+
+{% set draft = (assembly is none) or assembly.status == 'draft' %}
+
+{% block crumbs %}<div class="crumbs"><a href="/assembly">Сборки</a></div>{% endblock %}
+
+{% block actions %}
+  {% if assembly %}
+    {{ asm_badge(assembly.status) }}
+    {% if assembly.status == 'draft' %}
+      <form method="post" action="/assembly/{{ assembly.id }}/build" style="display:inline"
+            data-confirm="Собрать сервер? Комплектующие спишутся со склада.">
+        <button class="btn btn-ok" type="submit">Собрать</button>
+      </form>
+      <form method="post" action="/assembly/{{ assembly.id }}/delete" style="display:inline"
+            data-confirm="Удалить черновик сборки?">
+        <button class="btn btn-danger" type="submit">Удалить</button>
+      </form>
+    {% elif assembly.status == 'assembled' %}
+      <form method="post" action="/assembly/{{ assembly.id }}/disassemble" style="display:inline"
+            data-confirm="Разобрать сервер? Комплектующие вернутся на склад, собранный экземпляр будет списан.">
+        <button class="btn btn-danger" type="submit">Разобрать</button>
+      </form>
+    {% endif %}
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+<form method="post" action="{{ ('/assembly/' ~ assembly.id) if assembly else '/assembly/new' }}">
+  <div class="grid side">
+    <div>
+      <div class="card">
+        <div class="card-head">
+          <h2>{{ 'Что собираем' if draft else 'Собранный сервер' }}</h2>
+        </div>
+        <div class="card-body">
+          <div class="field">
+            <label>Изделие *</label>
+            <select name="result_product_id" required {{ 'disabled' if not draft }}>
+              <option value="">— выберите позицию —</option>
+              {% for p in result_products %}
+                <option value="{{ p.id }}" {{ 'selected' if assembly and assembly.result_product_id == p.id }}>
+                  {{ p.sku }} · {{ p.display }}
+                </option>
+              {% endfor %}
+            </select>
+            <div class="hint">
+              Позиция, которая появится на складе как готовый сервер. Она должна
+              учитываться по серийным номерам.
+            </div>
+          </div>
+
+          <div class="grid c2" style="gap:12px">
+            <div class="field">
+              <label>Серийный номер сервера *</label>
+              <input name="result_serial" class="mono" required {{ 'readonly' if not draft }}
+                     value="{{ assembly.result_serial if assembly }}" placeholder="SRV-2026-0001">
+            </div>
+            <div class="field">
+              <label>Состояние</label>
+              <select name="result_condition" {{ 'disabled' if not draft }}>
+                {% for code, label in CONDITIONS.items() %}
+                  <option value="{{ code }}"
+                          {{ 'selected' if (assembly.result_condition if assembly else 'refurb') == code }}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <div class="grid c3" style="gap:12px">
+            <div class="field">
+              <label>Склад *</label>
+              <select name="warehouse_id" required {{ 'disabled' if not draft }}>
+                {% for w in warehouses %}
+                  <option value="{{ w.id }}" {{ 'selected' if assembly and assembly.warehouse_id == w.id }}>{{ w.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="field">
+              <label>Дата</label>
+              <input type="date" name="date" {{ 'readonly' if not draft }}
+                     value="{{ (assembly.date if assembly else today()) | isodate }}">
+            </div>
+            <div class="field">
+              <label>Стоимость работ, ₽</label>
+              <input name="labor_cost" {{ 'readonly' if not draft }}
+                     value="{{ assembly.labor_cost if assembly else '0.00' }}">
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Примечание</label>
+            <textarea name="note" style="min-height:56px" {{ 'readonly' if not draft }}>{{ assembly.note if assembly }}</textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Комплектующие</h2>
+          <div class="spacer"></div>
+          {% if draft %}<button class="btn btn-sm add-comp" type="button">+ Компонент</button>{% endif %}
+        </div>
+
+        {% if draft %}
+          <div class="table-wrap">
+            <table class="items" id="comp-table" data-template="comp-row"
+                   data-add=".add-comp" data-total=".no-total">
+              <thead><tr>
+                <th style="width:44%">Позиция</th>
+                <th style="width:26%">Серийный номер</th>
+                <th style="width:12%">Кол-во</th>
+                <th style="width:14%">Учёт</th>
+                <th style="width:36px"></th>
+              </tr></thead>
+              <tbody>
+                {% if assembly %}
+                  {% for comp in assembly.components %}
+                    <tr>
+                      <td>
+                        <input class="pick" list="product-list" value="{{ product_key(comp.product) }}"
+                               placeholder="Артикул или название">
+                        <input type="hidden" class="pick-id" name="item_product_id" value="{{ comp.product_id }}">
+                      </td>
+                      <td>
+                        <input class="f-serial-one mono" name="item_serial"
+                               value="{{ comp.serial_unit.serial_number if comp.serial_unit else '' }}">
+                      </td>
+                      <td><input class="f-qty r" name="item_qty" type="number" min="1" value="{{ comp.qty }}"></td>
+                      <td class="serial-hint sub"></td>
+                      <td><button class="del" type="button" title="Удалить">×</button></td>
+                    </tr>
+                  {% endfor %}
+                {% endif %}
+              </tbody>
+            </table>
+          </div>
+          <div class="items-foot">
+            <span class="sub">
+              Для комплектующих с S/N укажите конкретный экземпляр — он должен лежать
+              на том же складе и быть свободным.
+            </span>
+            <div class="spacer"></div>
+            <button class="btn btn-primary" type="submit">
+              {{ 'Сохранить черновик' if assembly else 'Создать сборку' }}
+            </button>
+          </div>
+        {% else %}
+          <div class="table-wrap">
+            <table class="t">
+              <thead><tr>
+                <th>Позиция</th><th>Серийный номер</th><th class="r">Кол-во</th><th class="r">Себестоимость</th>
+              </tr></thead>
+              <tbody>
+                {% for comp in assembly.components %}
+                  <tr>
+                    <td><a href="/catalog/{{ comp.product_id }}">{{ comp.product.display }}</a></td>
+                    <td class="mono">
+                      {% if comp.serial_unit %}
+                        <a href="/stock/units/{{ comp.serial_unit_id }}">{{ comp.serial_unit.serial_number }}</a>
+                      {% else %}—{% endif %}
+                    </td>
+                    <td class="r">{{ comp.qty }}</td>
+                    <td class="r">{{ (comp.cost * comp.qty) | money }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td colspan="3">Работа: {{ assembly.labor_cost | money }} ₽ · Итого себестоимость</td>
+                  <td class="r">{{ assembly.total_cost | money }} ₽</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div>
+      {% if assembly and assembly.status == 'assembled' and result_unit %}
+        <div class="card">
+          <div class="card-head"><h2>Результат</h2></div>
+          <div class="card-body">
+            <dl class="dl">
+              <dt>Экземпляр</dt>
+              <dd class="mono"><a href="/stock/units/{{ result_unit.id }}">{{ result_unit.serial_number }}</a></dd>
+              <dt>Статус</dt><dd>{{ UNIT_STATUSES.get(result_unit.status) }}</dd>
+              <dt>Склад</dt><dd>{{ result_unit.warehouse.name if result_unit.warehouse else '—' }}</dd>
+              <dt>Себестоимость</dt><dd class="strong">{{ result_unit.cost | money }} ₽</dd>
+              <dt>Цена продажи</dt><dd>{{ assembly.result_product.sale_price | money }} ₽</dd>
+              <dt>Маржа</dt>
+              <dd class="strong" style="color: var(--ok)">
+                {{ (assembly.result_product.sale_price - result_unit.cost) | money }} ₽
+              </dd>
+            </dl>
+          </div>
+        </div>
+      {% elif draft and assembly %}
+        <div class="card kpi">
+          <div class="label">Расчётная себестоимость</div>
+          <div class="value">{{ estimated | money0 }} ₽</div>
+          <div class="hint">компонентов: {{ assembly.components | length }} · работа {{ assembly.labor_cost | money0 }} ₽</div>
+        </div>
+      {% endif %}
+
+      <div class="card">
+        <div class="card-body sub">
+          {% if draft %}
+            Пока сборка в черновике, склад не меняется — комплектующие остаются
+            свободными и их может забрать другая сделка. Списание происходит
+            в момент нажатия «Собрать».
+          {% elif assembly.status == 'assembled' %}
+            Комплектующие списаны со склада и числятся в составе этого сервера.
+            Разобрать можно, пока сервер не продан.
+          {% else %}
+            Сборка разобрана: комплектующие вернулись на склад, собранный
+            экземпляр списан. История операций сохранена в журнале движений.
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</form>
+
+{{ product_datalist(products) }}
+
+<template id="comp-row">
+  <tr>
+    <td>
+      <input class="pick" list="product-list" placeholder="Артикул или название">
+      <input type="hidden" class="pick-id" name="item_product_id">
+    </td>
+    <td><input class="f-serial-one mono" name="item_serial" placeholder="S/N компонента"></td>
+    <td><input class="f-qty r" name="item_qty" type="number" min="1" value="1"></td>
+    <td class="serial-hint sub"></td>
+    <td><button class="del" type="button" title="Удалить">×</button></td>
+  </tr>
+</template>
+{% endblock %}

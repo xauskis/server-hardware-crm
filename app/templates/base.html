@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} · CRM</title>
+  <link rel="stylesheet" href="/static/css/app.css?v={{ app_version }}">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text y='26' font-size='26'>🖥️</text></svg>">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <a class="brand" href="/">
+      <span class="mark">🖥</span>
+      <span>Серверный склад<small>CRM v{{ app_version }}</small></span>
+    </a>
+
+    {% macro nav(href, icon, label, exact=false) %}
+      {% set active = (path == href) if exact else (path == href or path.startswith(href ~ '/')) %}
+      <a class="nav-link {{ 'active' if active }}" href="{{ href }}">
+        <span class="ico">{{ icon }}</span>{{ label }}
+      </a>
+    {% endmacro %}
+
+    <div class="nav-group">
+      {{ nav('/', '◧', 'Обзор', true) }}
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-title">Продажи</div>
+      {{ nav('/deals', '◈', 'Сделки', true) }}
+      {{ nav('/deals/board', '▤', 'Воронка') }}
+      {{ nav('/documents', '▣', 'Документы') }}
+      {{ nav('/partners', '◉', 'Контрагенты') }}
+      {{ nav('/kyc', '⛨', 'Проверка KYC') }}
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-title">Маркетинг</div>
+      {{ nav('/marketing', '✎', 'Обзор', true) }}
+      {{ nav('/marketing/news', '◰', 'Новости') }}
+      {{ nav('/marketing/articles', '❡', 'Статьи') }}
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-title">Склад</div>
+      {{ nav('/stock', '▦', 'Остатки', true) }}
+      {{ nav('/stock/units', '⬚', 'Экземпляры') }}
+      {{ nav('/assembly', '⚙', 'Сборки') }}
+      {{ nav('/stock/moves', '⇄', 'Движения') }}
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-title">Закупки</div>
+      {{ nav('/purchases', '▤', 'Заказы', true) }}
+      {{ nav('/purchases/receipts', '↓', 'Поступления') }}
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-title">Аналитика</div>
+      {{ nav('/reports', '◔', 'Отчёты', true) }}
+      {{ nav('/reports/margin', '◕', 'Маржа') }}
+      {{ nav('/reports/dead-stock', '⏳', 'Неликвиды') }}
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-title">Справочники</div>
+      {{ nav('/catalog', '☰', 'Номенклатура', true) }}
+      {{ nav('/catalog/refs', '⚑', 'Категории и склады') }}
+      {{ nav('/integrations', '⇄', 'Интеграции') }}
+      {{ nav('/settings', '⚙', 'Реквизиты') }}
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        {% block crumbs %}{% endblock %}
+        <h1>{{ title }}</h1>
+      </div>
+      <div class="spacer"></div>
+      {% block actions %}{% endblock %}
+    </header>
+
+    <div class="content">
+      {% if ok %}<div class="flash ok"><span class="ico">✓</span><div>{{ ok }}</div></div>{% endif %}
+      {% if err %}<div class="flash err"><span class="ico">!</span><div>{{ err }}</div></div>{% endif %}
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+</div>
+<script src="/static/js/app.js?v={{ app_version }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

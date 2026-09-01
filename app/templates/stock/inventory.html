@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% from "_macros.html" import empty %}
+
+{% block content %}
+<div class="card">
+  <form class="filters auto" method="get" action="/stock/inventory">
+    <div class="field">
+      <label>Склад</label>
+      <select name="warehouse">
+        <option value="">— выберите склад —</option>
+        {% for w in warehouses %}
+          <option value="{{ w.id }}" {{ 'selected' if w.id == warehouse_id }}>{{ w.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button class="btn" type="submit">Открыть ведомость</button>
+  </form>
+
+  {% if not warehouse_id %}
+    {{ empty('Выберите склад, чтобы сверить фактические остатки', '▦') }}
+  {% elif rows %}
+    <form method="post" action="/stock/inventory"
+          data-confirm="Провести инвентаризацию? Расхождения будут скорректированы движениями.">
+      <input type="hidden" name="warehouse_id" value="{{ warehouse_id }}">
+      <div class="table-wrap">
+        <table class="t">
+          <thead><tr>
+            <th>Артикул</th><th>Позиция</th><th class="r">Учёт</th>
+            <th class="r" style="width:130px">Факт</th><th class="r">Расхождение</th>
+          </tr></thead>
+          <tbody>
+            {% for row in rows %}
+              <tr>
+                <td class="mono">{{ row.product.sku }}</td>
+                <td>{{ row.product.display }}</td>
+                <td class="r strong book">{{ row.on_hand }}</td>
+                <td>
+                  <input type="hidden" name="product_id" value="{{ row.product.id }}">
+                  <input name="fact" class="fact r" inputmode="numeric" placeholder="{{ row.on_hand }}">
+                </td>
+                <td class="r diff sub">—</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="items-foot">
+        <span class="sub">Пустое поле — расхождений нет, строка не трогается.</span>
+        <div class="spacer"></div>
+        <button class="btn btn-primary" type="submit">Провести инвентаризацию</button>
+      </div>
+    </form>
+  {% else %}
+    {{ empty('На этом складе нет позиций с количественным учётом. Товары по S/N сверяются в разделе «Экземпляры».', '⬚') }}
+  {% endif %}
+</div>
+
+{% if warehouse_id and rows %}
+<div class="card">
+  <div class="card-body sub">
+    Позиции с поэкземплярным учётом здесь не показываются: их «пересчёт» —
+    это сверка конкретных серийных номеров. Недостающие экземпляры списывайте
+    через <a href="/stock/writeoff">списание</a> с причиной «недостача».
+  </div>
+</div>
+{% endif %}
+
+<script>
+document.querySelectorAll('tbody tr').forEach(function (row) {
+  var fact = row.querySelector('.fact');
+  if (!fact) return;
+  var book = parseInt(row.querySelector('.book').textContent, 10) || 0;
+  var out = row.querySelector('.diff');
+  fact.addEventListener('input', function () {
+    if (fact.value.trim() === '') { out.textContent = '—'; out.className = 'r diff sub'; return; }
+    var delta = (parseInt(fact.value, 10) || 0) - book;
+    out.textContent = delta > 0 ? '+' + delta : delta;
+    out.className = 'r diff ' + (delta === 0 ? 'sub' : (delta > 0 ? 'ok-text' : 'err-text'));
+  });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% from "_macros.html" import unit_badge, condition_badge, move_badge, asm_badge, empty %}
+
+{% block crumbs %}
+  <div class="crumbs"><a href="/stock/units">Экземпляры</a> · {{ unit.product.name }}</div>
+{% endblock %}
+
+{% block content %}
+<div class="grid side">
+  <div>
+    <div class="card">
+      <div class="card-head">
+        <h2 class="mono">{{ unit.serial_number }}</h2>
+        <div class="spacer"></div>
+        {{ unit_badge(unit.status) }}
+        {{ condition_badge(unit.condition) }}
+      </div>
+      <div class="card-body">
+        <dl class="dl">
+          <dt>Позиция</dt>
+          <dd><a href="/catalog/{{ unit.product_id }}">{{ unit.product.display }}</a></dd>
+          <dt>Артикул</dt><dd class="mono">{{ unit.product.sku }}</dd>
+          <dt>Склад</dt><dd>{{ unit.warehouse.name if unit.warehouse else '—' }}</dd>
+          <dt>Поступил</dt><dd>{{ unit.received_at | rudate }}</dd>
+          <dt>Себестоимость</dt><dd class="strong">{{ unit.cost | money }} ₽</dd>
+          <dt>Гарантия до</dt>
+          <dd>
+            {% if unit.warranty_until %}
+              <span class="{{ 'err-text' if unit.warranty_until < today() }}">{{ unit.warranty_until | rudate }}</span>
+              {% if unit.warranty_until < today() %}<span class="badge danger">истекла</span>{% endif %}
+            {% else %}—{% endif %}
+          </dd>
+        </dl>
+
+        {% if built_from %}
+          <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border)">
+            <div class="sub" style="margin-bottom:6px">Собран по документу</div>
+            <a class="btn btn-sm" href="/assembly/{{ built_from.id }}">{{ built_from.number }}</a>
+            {{ asm_badge(built_from.status) }}
+          </div>
+        {% endif %}
+
+        {% if parent %}
+          <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border)">
+            <div class="sub" style="margin-bottom:6px">Установлен в сервер</div>
+            <a class="btn btn-sm" href="/assembly/{{ parent.id }}">
+              {{ parent.number }} · {{ parent.result_product.name }} (S/N {{ parent.result_serial }})
+            </a>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>История</h2></div>
+      {% if moves %}
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr>
+              <th>Дата</th><th>Операция</th><th>Откуда</th><th>Куда</th>
+              <th class="r">Себест.</th><th>Комментарий</th>
+            </tr></thead>
+            <tbody>
+              {% for move in moves %}
+                <tr>
+                  <td class="nowrap sub">{{ move.doc_date | rudate }}</td>
+                  <td>{{ move_badge(move.move_type) }}</td>
+                  <td class="sub">{{ move.warehouse_from.name if move.warehouse_from else '—' }}</td>
+                  <td class="sub">{{ move.warehouse_to.name if move.warehouse_to else '—' }}</td>
+                  <td class="r">{{ move.cost | money }}</td>
+                  <td class="sub">{{ move.comment }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}{{ empty('Движений не зафиксировано', '⇄') }}{% endif %}
+    </div>
+  </div>
+
+  <div>
+    <div class="card">
+      <div class="card-head"><h2>Правка</h2></div>
+      <form method="post" action="/stock/units/{{ unit.id }}" class="card-body">
+        <div class="field">
+          <label>Состояние</label>
+          <select name="condition">
+            {% for code, label in CONDITIONS.items() %}
+              <option value="{{ code }}" {{ 'selected' if unit.condition == code }}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label>Гарантия до</label>
+          <input type="date" name="warranty_until" value="{{ unit.warranty_until | isodate }}">
+        </div>
+        <div class="field">
+          <label>Примечание</label>
+          <textarea name="note">{{ unit.note }}</textarea>
+        </div>
+        <button class="btn btn-primary" type="submit" style="width:100%">Сохранить</button>
+        <div class="hint" style="margin-top:8px; color: var(--muted); font-size: 11.5px">
+          Склад и статус меняются складскими операциями, а не здесь — так журнал
+          движений остаётся достоверным.
+        </div>
+      </form>
+    </div>
+
+    {% if unit.status == 'in_stock' %}
+      <div class="card">
+        <div class="card-head"><h2>Операции</h2></div>
+        <div class="card-body btn-row">
+          <a class="btn btn-sm" href="/stock/transfer">Переместить</a>
+          <a class="btn btn-sm btn-danger" href="/stock/writeoff">Списать</a>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

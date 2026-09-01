@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pub_badge, channel_badge, empty %}
+
+{% block actions %}
+  <a class="btn" href="/marketing/suggestions">
+    Заготовки{% if suggestions_count %} ({{ suggestions_count }}){% endif %}
+  </a>
+  <a class="btn" href="/marketing/new?kind=article">Новая статья</a>
+  <a class="btn btn-primary" href="/marketing/new?kind=news">Новая новость</a>
+{% endblock %}
+
+{% block content %}
+<div class="grid c4">
+  <div class="card kpi">
+    <div class="label">Новости опубликованы</div>
+    <div class="value">{{ counts.news.published | num }}</div>
+    <div class="hint">черновиков {{ counts.news.draft }}, в плане {{ counts.news.scheduled }}</div>
+  </div>
+  <div class="card kpi">
+    <div class="label">Статьи опубликованы</div>
+    <div class="value">{{ counts.article.published | num }}</div>
+    <div class="hint">черновиков {{ counts.article.draft }}</div>
+  </div>
+  <div class="card kpi">
+    <div class="label">Ждут выхода</div>
+    <div class="value">{{ scheduled | length }}</div>
+    <div class="hint">уйдут на сайт автоматически</div>
+  </div>
+  <div class="card kpi">
+    <div class="label">Ошибки доставки</div>
+    <div class="value {{ 'neg' if problems }}">{{ problems | length }}</div>
+    <div class="hint">{{ 'разберите в карточке материала' if problems else 'каналы работают' }}</div>
+  </div>
+</div>
+
+<div class="grid side">
+  <div>
+    <div class="card">
+      <div class="card-head">
+        <h2>Запланировано</h2>
+        <div class="spacer"></div>
+        <span class="sub">публикуется само, проверка раз в минуту</span>
+      </div>
+      {% if scheduled %}
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>Выход</th><th>Материал</th><th>Каналы</th><th>Тип</th></tr></thead>
+            <tbody>
+              {% for item in scheduled %}
+                <tr>
+                  <td class="nowrap strong">{{ item.publish_at | rudatetime }}</td>
+                  <td><a href="/marketing/{{ item.id }}">{{ item.title }}</a></td>
+                  <td class="sub">
+                    {% for channel in item.target_list %}{{ CHANNELS.get(channel, channel) }}{{ ", " if not loop.last }}{% endfor %}
+                  </td>
+                  <td class="sub">{{ PUBLICATION_KINDS.get(item.kind) }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}{{ empty('Ничего не запланировано', '◰') }}{% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>Последние публикации</h2>
+        <div class="spacer"></div>
+        <a class="btn btn-sm" href="/marketing/news">Новости</a>
+        <a class="btn btn-sm" href="/marketing/articles">Статьи</a>
+      </div>
+      {% if recent %}
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>Дата</th><th>Заголовок</th><th>Тип</th><th>Каналы</th><th class="r">Просмотры</th></tr></thead>
+            <tbody>
+              {% for item in recent %}
+                <tr>
+                  <td class="nowrap sub">{{ item.published_at | rudate }}</td>
+                  <td><a href="/marketing/{{ item.id }}">{{ item.title }}</a>
+                      <div class="sub mono">{{ item.slug }}</div></td>
+                  <td class="sub">{{ PUBLICATION_KINDS.get(item.kind) }}</td>
+                  <td>
+                    {% for delivery in item.deliveries %}{{ channel_badge(delivery) }}{% endfor %}
+                  </td>
+                  <td class="r sub">{{ item.views }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}{{ empty('Публикаций пока нет', '✎') }}{% endif %}
+    </div>
+
+    {% if problems %}
+      <div class="card">
+        <div class="card-head"><h2>Не доставлено</h2></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>Материал</th><th>Канал</th><th>Ошибка</th><th></th></tr></thead>
+            <tbody>
+              {% for delivery in problems %}
+                <tr>
+                  <td><a href="/marketing/{{ delivery.publication_id }}">{{ delivery.publication.title }}</a></td>
+                  <td>{{ CHANNELS.get(delivery.channel) }}</td>
+                  <td class="sub err-text">{{ delivery.error }}</td>
+                  <td class="r">
+                    <form method="post" action="/marketing/delivery/{{ delivery.id }}/retry">
+                      <button class="btn btn-sm" type="submit">Повторить</button>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+
+  <div>
+    <div class="card">
+      <div class="card-head"><h2>Адреса для сайта</h2></div>
+      <div class="card-body">
+        <div class="sub" style="margin-bottom:10px">
+          Сайт забирает контент сам — настройте эти адреса в Битриксе.
+        </div>
+        <div class="feed-list">
+          <div><span class="sub">Новости</span><code>{{ feed_base }}/feed/news.json</code></div>
+          <div><span class="sub">Статьи</span><code>{{ feed_base }}/feed/articles.json</code></div>
+          <div><span class="sub">Всё вместе</span><code>{{ feed_base }}/feed/all.json</code></div>
+          <div><span class="sub">RSS</span><code>{{ feed_base }}/feed/rss.xml</code></div>
+          <div><span class="sub">Один материал</span><code>{{ feed_base }}/feed/item/&lt;slug&gt;.json</code></div>
+        </div>
+        {% if not settings.feed_enabled %}
+          <div class="flash err" style="margin-top:12px">
+            <span class="ico">!</span><div>Отдача фида выключена в интеграциях.</div>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Каналы</h2></div>
+      <div class="card-body">
+        <table class="t">
+          <tbody>
+            <tr>
+              <td>Сайт</td>
+              <td class="r">
+                <span class="badge {{ 'ok' if settings.feed_enabled else '' }}">
+                  {{ 'фид отдаётся' if settings.feed_enabled else 'выключен' }}
+                </span>
+              </td>
+            </tr>
+            <tr>
+              <td>Telegram</td>
+              <td class="r">
+                <span class="badge {{ 'ok' if settings.telegram_enabled and settings.telegram_bot_token else '' }}">
+                  {{ 'настроен' if settings.telegram_enabled and settings.telegram_bot_token else 'не настроен' }}
+                </span>
+              </td>
+            </tr>
+            <tr>
+              <td>ВКонтакте</td>
+              <td class="r">
+                <span class="badge {{ 'ok' if settings.vk_enabled and settings.vk_access_token else '' }}">
+                  {{ 'настроен' if settings.vk_enabled and settings.vk_access_token else 'не настроен' }}
+                </span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <a class="btn btn-sm" href="/integrations" style="margin-top:10px">Настроить каналы</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-body sub">
+        Новости планируются на дату и уходят сами. Статьи публикуются вручную —
+        аналитику не выпускают по таймеру.
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

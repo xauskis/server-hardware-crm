@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% from "_macros.html" import empty %}
+
+{% block actions %}
+  <a class="btn" href="/reports/margin?from={{ date_from | isodate }}&to={{ date_to | isodate }}">Маржа по сделкам</a>
+  <a class="btn" href="/reports/dead-stock">Неликвиды</a>
+  <a class="btn btn-primary" href="/reports/export?from={{ date_from | isodate }}&to={{ date_to | isodate }}">Excel</a>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <form class="filters" method="get" action="/reports">
+    <div class="field"><label>С даты</label><input type="date" name="from" value="{{ date_from | isodate }}"></div>
+    <div class="field"><label>По дату</label><input type="date" name="to" value="{{ date_to | isodate }}"></div>
+    <button class="btn" type="submit">Пересчитать</button>
+  </form>
+</div>
+
+<div class="grid c4">
+  <div class="card kpi">
+    <div class="label">Выручка</div>
+    <div class="value">{{ summary.revenue | money0 }} ₽</div>
+    <div class="hint">сделок: {{ summary.deals }}</div>
+  </div>
+  <div class="card kpi">
+    <div class="label">Маржа</div>
+    <div class="value {{ 'pos' if summary.margin > 0 else ('neg' if summary.margin < 0) }}">{{ summary.margin | money0 }} ₽</div>
+    <div class="hint">рентабельность {{ summary.margin_pct }}%</div>
+  </div>
+  <div class="card kpi">
+    <div class="label">Средний чек</div>
+    <div class="value">{{ summary.avg_check | money0 }} ₽</div>
+    <div class="hint">себестоимость {{ summary.cost | money0 }} ₽</div>
+  </div>
+  <div class="card kpi">
+    <div class="label">Закупки за период</div>
+    <div class="value">{{ purchases_total | money0 }} ₽</div>
+    <div class="hint">заказов: {{ purchases_count }}</div>
+  </div>
+</div>
+
+<div class="grid side">
+  <div>
+    <div class="card">
+      <div class="card-head"><h2>Динамика за 12 месяцев</h2></div>
+      <div class="card-body">
+        {% set peak = chart | map(attribute=1) | max %}
+        <div class="chart" style="height: 180px">
+          {% for label, revenue, margin in chart %}
+            <div class="col">
+              <div class="bars">
+                <div class="bar" style="height: {{ ((revenue / peak * 100) | float | round(1)) if peak else 0 }}%"
+                     title="Выручка: {{ revenue | money }} ₽"></div>
+                <div class="bar m" style="height: {{ ((margin / peak * 100) | float | round(1)) if peak and margin > 0 else 0 }}%"
+                     title="Маржа: {{ margin | money }} ₽"></div>
+              </div>
+              <div class="lbl">{{ label }}</div>
+            </div>
+          {% endfor %}
+        </div>
+        <div class="legend">
+          <span><i style="background: var(--accent)"></i>Выручка</span>
+          <span><i style="background: var(--ok)"></i>Маржа</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Что продаётся лучше всего</h2></div>
+      {% if top %}
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr>
+              <th>Позиция</th><th class="r">Продано</th><th class="r">Выручка</th>
+              <th class="r">Себестоимость</th><th class="r">Маржа</th><th class="r">%</th>
+            </tr></thead>
+            <tbody>
+              {% for stat in top %}
+                <tr>
+                  <td>
+                    <a href="/catalog/{{ stat.product.id }}">{{ stat.product.display }}</a>
+                    <div class="sub mono">{{ stat.product.sku }}</div>
+                  </td>
+                  <td class="r strong">{{ stat.qty }}</td>
+                  <td class="r">{{ stat.revenue | money }}</td>
+                  <td class="r sub">{{ stat.cost | money }}</td>
+                  <td class="r strong" style="color: {{ 'var(--ok)' if stat.margin > 0 else 'var(--danger)' }}">
+                    {{ stat.margin | money }}
+                  </td>
+                  <td class="r sub">{{ stat.margin_pct }}%</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}{{ empty('За период не было отгрузок', '◔') }}{% endif %}
+    </div>
+  </div>
+
+  <div>
+    <div class="card kpi">
+      <div class="label">Склад по себестоимости</div>
+      <div class="value">{{ valuation | money0 }} ₽</div>
+      <div class="hint">{{ positions | num }} ед. · в работе {{ pipeline | money0 }} ₽</div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Склад по категориям</h2></div>
+      {% if by_category %}
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>Категория</th><th class="r">Ед.</th><th class="r">Сумма</th></tr></thead>
+            <tbody>
+              {% for name, qty, value in by_category %}
+                <tr>
+                  <td>{{ name }}</td>
+                  <td class="r sub">{{ qty }}</td>
+                  <td class="r strong">{{ value | money0 }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}{{ empty('Склад пуст', '▦') }}{% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Воронка сейчас</h2></div>
+      <div class="table-wrap">
+        <table class="t">
+          <thead><tr><th>Стадия</th><th class="r">Сделок</th><th class="r">Сумма</th></tr></thead>
+          <tbody>
+            {% for code, label, count, total in funnel %}
+              <tr>
+                <td><a href="/deals?stage={{ code }}">{{ label }}</a></td>
+                <td class="r">{{ count or '—' }}</td>
+                <td class="r strong">{{ total | money0 if total else '—' }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

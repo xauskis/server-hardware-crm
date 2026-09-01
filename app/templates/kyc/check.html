@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% from "_macros.html" import kyc_badge, risk_badge, level_badge, empty %}
+
+{% block crumbs %}
+  <div class="crumbs">
+    <a href="/kyc">Проверка KYC</a> · <a href="/partners/{{ check.partner_id }}">{{ check.partner.name }}</a>
+  </div>
+{% endblock %}
+
+{% block actions %}
+  {{ kyc_badge(check.status) }}
+  {{ risk_badge(check.risk) }}
+  <form method="post" action="/kyc/check/{{ check.partner_id }}?back=/partners/{{ check.partner_id }}"
+        style="display:inline">
+    <button class="btn btn-primary" type="submit">Проверить заново</button>
+  </form>
+{% endblock %}
+
+{% block content %}
+{% if check.is_stub %}
+  <div class="flash warn-flash">
+    <span class="ico">⚙</span>
+    <div>Проверка выполнена на заглушке — данные вымышленные. Задайте ключ
+      Контур.Фокуса в <a href="/integrations">интеграциях</a>.</div>
+  </div>
+{% endif %}
+
+{% if check.error %}
+  <div class="flash err"><span class="ico">!</span><div>{{ check.error }}</div></div>
+{% endif %}
+
+<div class="card">
+  <div class="card-body">
+    <div style="font-size:15px; font-weight:600">{{ check.summary }}</div>
+    <div class="sub" style="margin-top:6px">
+      Проверено {{ check.checked_at | rudatetime }}
+      {% if payload.focusHref %}
+        · <a href="{{ payload.focusHref }}" target="_blank" rel="noopener">карточка в Контур.Фокусе</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="grid side">
+  <div>
+    <div class="card">
+      <div class="card-head">
+        <h2>Что нашла проверка</h2>
+        <div class="spacer"></div>
+        <span class="badge {{ 'danger' if findings | selectattr('level','equalto','critical') | list }}">
+          {{ findings | length }}
+        </span>
+      </div>
+      {% if findings %}
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>Признак</th><th>Уровень</th><th>Значение</th><th>Пояснение</th></tr></thead>
+            <tbody>
+              {% for finding in findings %}
+                <tr>
+                  <td class="strong">{{ finding.title }}
+                    <div class="sub mono">{{ finding.code }}</div></td>
+                  <td>{{ level_badge(finding.level) }}</td>
+                  <td class="mono">{{ finding.value }}</td>
+                  <td class="sub">{{ finding.hint }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        {{ empty('Ни одно правило не сработало — стоп-факторов нет', '✓') }}
+      {% endif %}
+    </div>
+
+    {% if analytics %}
+      <div class="card">
+        <div class="card-head">
+          <h2>Маркеры аналитики</h2>
+          <div class="spacer"></div>
+          <span class="sub">{{ analytics | length }} значений</span>
+        </div>
+        <div class="card-body">
+          <div class="sub" style="margin-bottom:10px">
+            Коды вида q#### (количества), s#### (суммы), m#### (флаги) расшифровываются
+            словарём маркеров вашего тарифа. Нужный код можно превратить
+            в стоп-фактор на странице <a href="/kyc/rules">правил</a>.
+          </div>
+          <div class="marker-grid">
+            {% for code, value in analytics.items() | sort %}
+              <div class="marker">
+                <span class="mono">{{ code }}</span>
+                <b>{{ value }}</b>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+
+  <div>
+    <div class="card">
+      <div class="card-head"><h2>Сведения из реестра</h2></div>
+      <div class="card-body">
+        <dl class="dl">
+          <dt>ИНН</dt><dd class="mono">{{ payload.inn or check.inn }}</dd>
+          <dt>ОГРН</dt><dd class="mono">{{ payload.ogrn or '—' }}</dd>
+          <dt>КПП</dt><dd class="mono">{{ entity.kpp or '—' }}</dd>
+          <dt>Наименование</dt><dd>{{ entity.legalName.full if entity.legalName else '—' }}</dd>
+          <dt>Форма</dt><dd>{{ entity.opf or '—' }}</dd>
+          <dt>Статус</dt>
+          <dd>
+            {% set st = entity.status.statusString if entity.status else '' %}
+            <span class="badge {{ 'ok' if st == 'Действующее' else 'danger' if st else '' }}">{{ st or '—' }}</span>
+          </dd>
+          <dt>Регистрация</dt><dd>{{ entity.registrationDate or '—' }}</dd>
+          <dt>Адрес</dt><dd>{{ address or '—' }}</dd>
+        </dl>
+
+        {% if heads %}
+          <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border)">
+            <div class="sub" style="margin-bottom:6px">Руководители</div>
+            {% for head in heads %}
+              <div style="margin-bottom:6px">
+                <strong>{{ head.fio }}</strong>
+                <div class="sub">{{ head.position }}{% if head.date %} · с {{ head.date }}{% endif %}</div>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if history %}
+      <div class="card">
+        <div class="card-head"><h2>Прошлые проверки</h2></div>
+        <table class="t">
+          <tbody>
+            {% for item in history %}
+              <tr>
+                <td><a href="/kyc/{{ item.id }}">{{ item.checked_at | rudate }}</a></td>
+                <td class="r">{{ kyc_badge(item.status) }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+
+    <div class="card">
+      <div class="card-body sub">
+        Ответ сервиса сохранён целиком: через год можно показать, на основании
+        чего контрагента допустили к работе, даже если данные в ЕГРЮЛ изменились.
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

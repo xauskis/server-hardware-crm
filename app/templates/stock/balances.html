@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% from "_macros.html" import empty %}
+
+{% block actions %}
+  <a class="btn" href="/stock/receive">Приход</a>
+  <a class="btn" href="/stock/transfer">Перемещение</a>
+  <a class="btn" href="/stock/writeoff">Списание</a>
+  <a class="btn" href="/stock/inventory">Инвентаризация</a>
+  <a class="btn btn-primary" href="/stock/export{{ '?warehouse=' ~ warehouse_id if warehouse_id }}">Excel</a>
+{% endblock %}
+
+{% block content %}
+<div class="grid c3">
+  <div class="card kpi">
+    <div class="label">Стоимость остатка</div>
+    <div class="value">{{ total_value | money0 }} ₽</div>
+    <div class="hint">по себестоимости{{ ', выбранный склад' if warehouse_id }}</div>
+  </div>
+  <div class="card kpi">
+    <div class="label">Единиц на складе</div>
+    <div class="value">{{ total_qty | num }}</div>
+    <div class="hint">позиций номенклатуры: {{ rows | length }}</div>
+  </div>
+  <div class="card kpi">
+    <div class="label">В резерве</div>
+    <div class="value">{{ rows | sum(attribute='reserved') | num }}</div>
+    <div class="hint">забронировано под сделки</div>
+  </div>
+</div>
+
+<div class="card">
+  <form class="filters auto" method="get" action="/stock">
+    <div class="field grow">
+      <label>Поиск</label>
+      <input name="q" value="{{ search }}" placeholder="Название, артикул, part number">
+    </div>
+    <div class="field">
+      <label>Склад</label>
+      <select name="warehouse">
+        <option value="">Все склады</option>
+        {% for w in warehouses %}
+          <option value="{{ w.id }}" {{ 'selected' if w.id == warehouse_id }}>{{ w.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label>Категория</label>
+      <select name="category">
+        <option value="">Все</option>
+        {% for c in categories %}
+          <option value="{{ c.id }}" {{ 'selected' if c.id == category_id }}>{{ c.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label>Нулевые</label>
+      <select name="zero">
+        <option value="">Скрыть</option>
+        <option value="1" {{ 'selected' if show_zero }}>Показать</option>
+      </select>
+    </div>
+    <button class="btn" type="submit">Применить</button>
+  </form>
+
+  {% if rows %}
+    <div class="table-wrap">
+      <table class="t">
+        <thead><tr>
+          <th>Артикул</th><th>Позиция</th><th>Учёт</th>
+          <th class="r">Всего</th><th class="r">Резерв</th><th class="r">Свободно</th>
+          <th class="r">Себест. ед.</th><th class="r">Сумма</th>
+        </tr></thead>
+        <tbody>
+          {% for row in rows %}
+            <tr>
+              <td class="mono"><a href="/catalog/{{ row.product.id }}">{{ row.product.sku }}</a></td>
+              <td>
+                <a href="/catalog/{{ row.product.id }}">{{ row.product.display }}</a>
+                {% if row.product.specs %}<div class="sub">{{ row.product.specs | truncate(70) }}</div>{% endif %}
+              </td>
+              <td>{% if row.product.track_serial %}<span class="badge info">S/N</span>{% else %}<span class="badge">кол-во</span>{% endif %}</td>
+              <td class="r strong">{{ row.on_hand }}</td>
+              <td class="r {{ 'sub' if not row.reserved }}">{{ row.reserved or '—' }}</td>
+              <td class="r {{ 'err-text' if row.available <= 0 }}">{{ row.available }}</td>
+              <td class="r">{{ row.cost | money }}</td>
+              <td class="r strong">{{ row.total_cost | money }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="3">Итого</td>
+            <td class="r">{{ total_qty }}</td>
+            <td class="r">{{ rows | sum(attribute='reserved') }}</td>
+            <td class="r">{{ total_qty - (rows | sum(attribute='reserved')) }}</td>
+            <td></td>
+            <td class="r">{{ total_value | money }}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  {% else %}
+    {{ empty('Остатков нет. Начните с прихода — «Приход» в правом верхнем углу.', '▦') }}
+  {% endif %}
+</div>
+{% endblock %}

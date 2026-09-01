@@ -1,0 +1,23 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local databases, credentials and logs
+data/
+*.db
+*.db-shm
+*.db-wal
+*.log
+.env
+.env.*
+
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+exports/
+*.xlsx
+*.pdf

@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% from "_macros.html" import kyc_badge, empty %}
+
+{% block actions %}
+  <a class="btn btn-primary" href="/partners/new">Новый контрагент</a>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <form class="filters auto" method="get" action="/partners">
+    <div class="field grow">
+      <label>Поиск</label>
+      <input name="q" value="{{ search }}" placeholder="Название, ИНН, e-mail">
+    </div>
+    <div class="field">
+      <label>Роль</label>
+      <select name="kind">
+        <option value="">Все</option>
+        <option value="client" {{ 'selected' if kind == 'client' }}>Клиенты</option>
+        <option value="supplier" {{ 'selected' if kind == 'supplier' }}>Поставщики</option>
+      </select>
+    </div>
+    <button class="btn" type="submit">Найти</button>
+  </form>
+
+  {% if rows %}
+    <div class="table-wrap">
+      <table class="t">
+        <thead><tr>
+          <th>Название</th><th>Роль</th><th>ИНН и контакты</th><th>Проверка</th><th class="c">1С</th>
+          <th class="c">Сделок</th><th class="r">Выручка</th>
+        </tr></thead>
+        <tbody>
+          {% for row in rows %}
+            {% set p = row.partner %}
+            <tr>
+              <td>
+                <a href="/partners/{{ p.id }}">{{ p.name }}</a>
+                {% if p.full_name %}<div class="sub">{{ p.full_name | truncate(60) }}</div>{% endif %}
+              </td>
+              <td><span class="badge {{ 'accent' if p.kind == 'both' }}">{{ PARTNER_KINDS.get(p.kind) }}</span></td>
+              <td class="sub">
+                <span class="mono">{{ p.inn or '—' }}</span>
+                {% if p.phone %}<div>{{ p.phone }}</div>{% endif %}
+                {% if p.email %}<div>{{ p.email }}</div>{% endif %}
+              </td>
+              <td>
+                {{ kyc_badge(p.kyc_status) }}
+                {% if p.kyc_checked_at %}<div class="sub">{{ p.kyc_checked_at | rudate }}</div>{% endif %}
+              </td>
+              <td class="c">
+                {% if p.in_onec %}<span class="badge ok" title="{{ p.onec_ref }}">✓</span>
+                {% else %}<span class="sub">—</span>{% endif %}
+              </td>
+              <td class="c">{{ row.deals or '—' }}</td>
+              <td class="r strong">{{ row.revenue | money if row.revenue else '—' }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {{ empty('Контрагентов нет. Добавьте первого клиента или поставщика.', '◉') }}
+  {% endif %}
+</div>
+{% endblock %}

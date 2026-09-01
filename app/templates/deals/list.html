@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% from "_macros.html" import stage_badge, empty %}
+
+{% block actions %}
+  <a class="btn" href="/deals/board">Канбан</a>
+  <a class="btn btn-primary" href="/deals/new">Новая сделка</a>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <form class="filters auto" method="get" action="/deals">
+    <div class="field grow">
+      <label>Поиск</label>
+      <input name="q" value="{{ search }}" placeholder="Номер, тема, клиент">
+    </div>
+    <div class="field">
+      <label>Стадия</label>
+      <select name="stage">
+        <option value="">Все</option>
+        <option value="open" {{ 'selected' if stage == 'open' }}>Только открытые</option>
+        {% for code, label in DEAL_STAGES.items() %}
+          <option value="{{ code }}" {{ 'selected' if stage == code }}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button class="btn" type="submit">Показать</button>
+  </form>
+
+  {% if deals %}
+    <div class="table-wrap">
+      <table class="t">
+        <thead><tr>
+          <th>Номер</th><th>Клиент</th><th>Тема</th><th>Стадия</th>
+          <th>Менеджер</th><th>Создана</th>
+          <th class="r">Сумма</th><th class="r">Маржа</th><th class="c">Оплата</th>
+        </tr></thead>
+        <tbody>
+          {% for deal in deals %}
+            <tr>
+              <td class="mono"><a href="/deals/{{ deal.id }}">{{ deal.number }}</a></td>
+              <td><a href="/partners/{{ deal.partner_id }}">{{ deal.partner.name }}</a></td>
+              <td>{{ deal.title or '—' }}<div class="sub">{{ deal.items | length }} поз.</div></td>
+              <td>{{ stage_badge(deal.stage) }}</td>
+              <td class="sub">{{ deal.manager or '—' }}</td>
+              <td class="sub nowrap">{{ deal.created_at | rudate }}</td>
+              <td class="r strong">{{ deal.amount | money }}</td>
+              <td class="r" style="color: {{ 'var(--ok)' if deal.margin > 0 else ('var(--danger)' if deal.margin < 0 else 'inherit') }}">
+                {{ deal.margin | money }}<div class="sub">{{ deal.margin_pct }}%</div>
+              </td>
+              <td class="c">{{ '✓' if deal.paid else '—' }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot>
+          <tr><td colspan="6">Итого по {{ deals | length }} сделкам</td>
+              <td class="r">{{ total | money }}</td><td colspan="2"></td></tr>
+        </tfoot>
+      </table>
+    </div>
+  {% else %}
+    {{ empty('Сделок нет. Создайте первую — подберите клиента и позиции со склада.', '◈') }}
+  {% endif %}
+</div>
+{% endblock %}

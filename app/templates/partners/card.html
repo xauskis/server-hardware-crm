@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+{% from "_macros.html" import stage_badge, po_badge, kyc_badge, risk_badge, empty %}
+
+{% block crumbs %}<div class="crumbs"><a href="/partners">Контрагенты</a></div>{% endblock %}
+
+{% block actions %}
+  {{ kyc_badge(partner.kyc_status) }}
+  <form method="post" action="/kyc/check/{{ partner.id }}" style="display:inline">
+    <button class="btn" type="submit" {{ 'disabled' if not partner.inn }}>
+      {{ 'Перепроверить' if partner.kyc_checked_at else 'Проверить в Фокусе' }}
+    </button>
+  </form>
+  {% if partner.is_client %}<a class="btn btn-primary" href="/deals/new?partner={{ partner.id }}">Новая сделка</a>{% endif %}
+  {% if partner.is_supplier %}<a class="btn" href="/purchases/new">Новый заказ</a>{% endif %}
+  <a class="btn" href="/partners/{{ partner.id }}/edit">Изменить</a>
+{% endblock %}
+
+{% block content %}
+<div class="grid side">
+  <div>
+    {% if partner.is_client %}
+      <div class="card">
+        <div class="card-head">
+          <h2>Сделки</h2>
+          <div class="spacer"></div>
+          <span class="badge">{{ deals | length }}</span>
+        </div>
+        {% if deals %}
+          <div class="table-wrap">
+            <table class="t">
+              <thead><tr><th>Номер</th><th>Тема</th><th>Стадия</th><th>Создана</th>
+                         <th class="r">Сумма</th><th class="r">Маржа</th></tr></thead>
+              <tbody>
+                {% for deal in deals %}
+                  <tr>
+                    <td class="mono"><a href="/deals/{{ deal.id }}">{{ deal.number }}</a></td>
+                    <td>{{ deal.title or '—' }}</td>
+                    <td>{{ stage_badge(deal.stage) }}</td>
+                    <td class="sub nowrap">{{ deal.created_at | rudate }}</td>
+                    <td class="r strong">{{ deal.amount | money }}</td>
+                    <td class="r sub">{{ deal.margin | money }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}{{ empty('Сделок ещё не было', '◈') }}{% endif %}
+      </div>
+    {% endif %}
+
+    {% if partner.is_supplier %}
+      <div class="card">
+        <div class="card-head">
+          <h2>Заказы поставщику</h2>
+          <div class="spacer"></div>
+          <span class="badge">{{ orders | length }}</span>
+        </div>
+        {% if orders %}
+          <div class="table-wrap">
+            <table class="t">
+              <thead><tr><th>Номер</th><th>Дата</th><th>Статус</th><th class="r">Сумма</th></tr></thead>
+              <tbody>
+                {% for order in orders %}
+                  <tr>
+                    <td class="mono"><a href="/purchases/{{ order.id }}">{{ order.number }}</a></td>
+                    <td class="sub nowrap">{{ order.date | rudate }}</td>
+                    <td>{{ po_badge(order.status) }}</td>
+                    <td class="r strong">{{ order.amount | money }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}{{ empty('Заказов не было', '▤') }}{% endif %}
+      </div>
+    {% endif %}
+
+    <div class="card">
+      <div class="card-head"><h2>Контактные лица</h2></div>
+      {% if partner.contacts %}
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>Имя</th><th>Должность</th><th>Телефон</th><th>E-mail</th><th></th></tr></thead>
+            <tbody>
+              {% for c in partner.contacts %}
+                <tr>
+                  <td class="strong">{{ c.name }}</td>
+                  <td class="sub">{{ c.position or '—' }}</td>
+                  <td class="sub">{{ c.phone or '—' }}</td>
+                  <td class="sub">{{ c.email or '—' }}</td>
+                  <td class="r">
+                    <form method="post" action="/partners/{{ partner.id }}/contacts/{{ c.id }}/delete"
+                          data-confirm="Удалить контакт «{{ c.name }}»?">
+                      <button class="btn btn-sm btn-danger" type="submit">×</button>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+      <form method="post" action="/partners/{{ partner.id }}/contacts" class="card-body"
+            style="border-top:1px solid var(--border)">
+        <div class="grid c4" style="gap:12px">
+          <div class="field"><label>Имя *</label><input name="name" required placeholder="Пётр Смирнов"></div>
+          <div class="field"><label>Должность</label><input name="position" placeholder="Главный инженер"></div>
+          <div class="field"><label>Телефон</label><input name="phone"></div>
+          <div class="field"><label>E-mail</label><input name="email"></div>
+        </div>
+        <button class="btn" type="submit">Добавить контакт</button>
+      </form>
+    </div>
+  </div>
+
+  <div>
+    <div class="card">
+      <div class="card-head">
+        <h2>Благонадёжность</h2>
+        <div class="spacer"></div>
+        {{ risk_badge(partner.kyc_risk) }}
+      </div>
+      <div class="card-body">
+        {% if partner.kyc_checked_at %}
+          <div style="margin-bottom:10px">{{ partner.kyc_summary }}</div>
+          <dl class="dl">
+            <dt>Результат</dt><dd>{{ kyc_badge(partner.kyc_status) }}</dd>
+            <dt>Проверено</dt><dd>{{ partner.kyc_checked_at | rudatetime }}</dd>
+            {% if partner.ogrn_status %}
+              <dt>Статус в ЕГРЮЛ</dt><dd>{{ partner.ogrn_status }}</dd>
+            {% endif %}
+            {% if partner.director %}
+              <dt>Руководитель</dt><dd>{{ partner.director }}</dd>
+            {% endif %}
+            {% if partner.registration_date %}
+              <dt>Зарегистрирован</dt><dd>{{ partner.registration_date | rudate }}</dd>
+            {% endif %}
+            <dt>Выгрузка в 1С</dt>
+            <dd>
+              {% if partner.in_onec %}
+                <span class="badge ok">в 1С</span>
+                <div class="sub mono">{{ partner.onec_ref | truncate(20) }}</div>
+              {% elif partner.kyc_ok %}
+                <span class="badge warn">ожидает выгрузки</span>
+              {% else %}
+                <span class="badge danger">заблокирована проверкой</span>
+              {% endif %}
+            </dd>
+          </dl>
+          {% if partner.focus_href %}
+            <a class="btn btn-sm" href="{{ partner.focus_href }}" target="_blank" rel="noopener"
+               style="margin-top:10px">Карточка в Контур.Фокусе</a>
+          {% endif %}
+        {% elif not partner.inn %}
+          <div class="sub">
+            Проверка невозможна: не заполнен ИНН.
+            <a href="/partners/{{ partner.id }}/edit">Укажите его</a> — остальные
+            реквизиты подтянутся из ЕГРЮЛ автоматически.
+          </div>
+        {% else %}
+          <div class="sub">
+            Контрагент не проверялся. До успешной проверки он не будет выгружен
+            в 1С — это правило встроено в обмен.
+          </div>
+          <form method="post" action="/kyc/check/{{ partner.id }}" style="margin-top:10px">
+            <button class="btn btn-primary btn-sm" type="submit">Проверить сейчас</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>Реквизиты</h2>
+        <div class="spacer"></div>
+        <span class="badge {{ 'accent' if partner.kind == 'both' }}">{{ PARTNER_KINDS.get(partner.kind) }}</span>
+      </div>
+      <div class="card-body">
+        <dl class="dl">
+          <dt>Полное имя</dt><dd>{{ partner.full_name or partner.name }}</dd>
+          <dt>ИНН / КПП</dt><dd class="mono">{{ partner.inn or '—' }}{% if partner.kpp %} / {{ partner.kpp }}{% endif %}</dd>
+          <dt>ОГРН</dt><dd class="mono">{{ partner.ogrn or '—' }}</dd>
+          <dt>Юр. адрес</dt><dd>{{ partner.legal_address or '—' }}</dd>
+          <dt>Доставка</dt><dd>{{ partner.actual_address or '—' }}</dd>
+          <dt>Телефон</dt><dd>{{ partner.phone or '—' }}</dd>
+          <dt>E-mail</dt><dd>{{ partner.email or '—' }}</dd>
+          <dt>Сайт</dt><dd>{{ partner.site or '—' }}</dd>
+        </dl>
+        {% if partner.bank_account %}
+          <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border)">
+            <dl class="dl">
+              <dt>Банк</dt><dd>{{ partner.bank_name }}</dd>
+              <dt>БИК</dt><dd class="mono">{{ partner.bank_bik }}</dd>
+              <dt>Р/с</dt><dd class="mono">{{ partner.bank_account }}</dd>
+              <dt>К/с</dt><dd class="mono">{{ partner.corr_account }}</dd>
+            </dl>
+          </div>
+        {% endif %}
+        {% if partner.note %}
+          <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border); white-space:pre-wrap">
+            {{ partner.note }}
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <form method="post" action="/partners/{{ partner.id }}/archive"
+          data-confirm="{{ 'Вернуть контрагента в работу?' if not partner.is_active else 'Скрыть контрагента из списков?' }}">
+      <button class="btn {{ 'btn-danger' if partner.is_active }}" type="submit" style="width:100%">
+        {{ 'Вернуть в работу' if not partner.is_active else 'Скрыть контрагента' }}
+      </button>
+    </form>
+  </div>
+</div>
+{% endblock %}

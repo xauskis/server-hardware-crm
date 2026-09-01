@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pub_badge, channel_badge, empty %}
+
+{% block crumbs %}<div class="crumbs"><a href="/marketing">Маркетинг</a></div>{% endblock %}
+
+{% block actions %}
+  {% if kind == 'news' %}
+    <a class="btn" href="/marketing/suggestions">Заготовки из событий</a>
+  {% endif %}
+  <a class="btn btn-primary" href="/marketing/new?kind={{ kind }}">
+    {{ 'Новая новость' if kind == 'news' else 'Новая статья' }}
+  </a>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <form class="filters auto" method="get" action="/marketing/{{ 'news' if kind == 'news' else 'articles' }}">
+    <div class="field grow">
+      <label>Поиск</label>
+      <input name="q" value="{{ search }}" placeholder="Заголовок или текст">
+    </div>
+    <div class="field">
+      <label>Статус</label>
+      <select name="status">
+        <option value="">Все</option>
+        {% for code, label in PUBLICATION_STATUSES.items() %}
+          <option value="{{ code }}" {{ 'selected' if status == code }}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button class="btn" type="submit">Найти</button>
+  </form>
+
+  {% if rows %}
+    <div class="table-wrap">
+      <table class="t">
+        <thead><tr>
+          <th>Заголовок</th>
+          {% if kind == 'article' %}<th>Раздел</th>{% endif %}
+          <th>Статус</th><th>Дата</th><th>Каналы</th>
+          <th class="r">Объём</th><th class="r">Просмотры</th>
+        </tr></thead>
+        <tbody>
+          {% for item in rows %}
+            <tr>
+              <td>
+                <a href="/marketing/{{ item.id }}">{{ item.title }}</a>
+                <div class="sub mono">{{ item.slug }}</div>
+              </td>
+              {% if kind == 'article' %}<td class="sub">{{ item.category or '—' }}</td>{% endif %}
+              <td>{{ pub_badge(item.status) }}</td>
+              <td class="nowrap sub">
+                {% if item.status == 'scheduled' %}
+                  {{ item.publish_at | rudatetime }}
+                {% elif item.published_at %}
+                  {{ item.published_at | rudate }}
+                {% else %}
+                  {{ item.updated_at | rudate }}
+                {% endif %}
+              </td>
+              <td>
+                {% for delivery in item.deliveries %}{{ channel_badge(delivery) }}{% endfor %}
+                {% if not item.deliveries %}<span class="sub">—</span>{% endif %}
+              </td>
+              <td class="r sub">{{ item.reading_minutes }} мин</td>
+              <td class="r sub">{{ item.views or '—' }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {{ empty(
+        'Новостей пока нет. Можно начать с заготовок, собранных из событий склада.'
+        if kind == 'news' else
+        'Статей пока нет. Аналитика публикуется вручную через редактор.',
+        '◰' if kind == 'news' else '❡') }}
+  {% endif %}
+</div>
+{% endblock %}

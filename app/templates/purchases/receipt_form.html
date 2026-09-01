@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% from "_macros.html" import product_datalist, product_key %}
+
+{% block crumbs %}
+  <div class="crumbs">
+    <a href="/purchases/receipts">Поступления</a>
+    {% if order %} · <a href="/purchases/{{ order.id }}">{{ order.number }}</a>{% endif %}
+  </div>
+{% endblock %}
+
+{% block content %}
+<form method="post" action="{{ ('/purchases/' ~ order.id ~ '/receive') if order else '/purchases/receipts/new' }}">
+  <div class="card">
+    <div class="card-head"><h2>Шапка поступления</h2></div>
+    <div class="card-body">
+      <div class="grid c4" style="gap:12px">
+        <div class="field">
+          <label>Поставщик</label>
+          <select name="supplier_id">
+            <option value="">—</option>
+            {% for s in suppliers %}
+              <option value="{{ s.id }}" {{ 'selected' if order and order.supplier_id == s.id }}>{{ s.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label>Склад *</label>
+          <select name="warehouse_id" required>
+            {% for w in warehouses %}
+              <option value="{{ w.id }}" {{ 'selected' if order and order.warehouse_id == w.id }}>{{ w.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label>Дата</label>
+          <input type="date" name="date" value="{{ today() | isodate }}">
+        </div>
+        <div class="field">
+          <label>Накладная поставщика</label>
+          <input name="note" placeholder="№ и дата документа">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <h2>Что пришло</h2>
+      <div class="spacer"></div>
+      <button class="btn btn-sm add-row" type="button">+ Строка</button>
+    </div>
+    <div class="table-wrap">
+      <table class="items" id="rc-items" data-template="rc-row" data-add=".add-row">
+        <thead><tr>
+          <th style="width:26%">Позиция</th>
+          <th style="width:8%">Кол-во</th>
+          <th style="width:13%">Цена, ₽</th>
+          <th style="width:12%">Состояние</th>
+          <th style="width:8%">Гар., мес.</th>
+          <th style="width:25%">Серийные номера</th>
+          <th style="width:8%" class="r">Сумма</th>
+          <th style="width:36px"></th>
+        </tr></thead>
+        <tbody>
+          {% for line in lines %}
+            <tr>
+              <td>
+                <input class="pick" list="product-list" value="{{ product_key(line.product) }}">
+                <input type="hidden" class="pick-id" name="item_product_id" value="{{ line.product.id }}">
+              </td>
+              <td><input class="f-qty r" name="item_qty" type="number" min="1" value="{{ line.qty }}"></td>
+              <td><input class="f-price r" name="item_price" value="{{ line.price }}" data-touched="1"></td>
+              <td>
+                <select name="item_condition">
+                  {% for code, label in CONDITIONS.items() %}
+                    <option value="{{ code }}">{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </td>
+              <td><input class="r" name="item_warranty" type="number" min="0" value="12"></td>
+              <td>
+                <textarea class="f-serials mono" name="item_serials" rows="2"></textarea>
+                <span class="serial-count sub"></span>
+              </td>
+              <td class="line-total r strong">—</td>
+              <td><button class="del" type="button" title="Удалить">×</button></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="items-foot">
+      <span class="sub">
+        Для позиций с поэкземплярным учётом количество S/N должно совпадать
+        с количеством — счётчик под полем подскажет.
+      </span>
+      <div class="spacer"></div>
+      <span class="items-total">0,00 ₽</span>
+      <button class="btn btn-primary" type="submit">Провести поступление</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-body sub">
+      Поступление проводится целиком: если хотя бы один серийный номер уже
+      заведён в базе, не запишется ничего — так на складе не окажется половины
+      накладной. Отменить проведённое поступление нельзя, ошибки исправляются
+      списанием.
+    </div>
+  </div>
+</form>
+
+{{ product_datalist(products) }}
+
+<template id="rc-row">
+  <tr>
+    <td>
+      <input class="pick" list="product-list" placeholder="Артикул или название">
+      <input type="hidden" class="pick-id" name="item_product_id">
+    </td>
+    <td><input class="f-qty r" name="item_qty" type="number" min="1" value="1"></td>
+    <td><input class="f-price r" name="item_price" value="0.00"></td>
+    <td>
+      <select name="item_condition">
+        {% for code, label in CONDITIONS.items() %}
+          <option value="{{ code }}">{{ label }}</option>
+        {% endfor %}
+      </select>
+    </td>
+    <td><input class="r" name="item_warranty" type="number" min="0" value="12"></td>
+    <td>
+      <textarea class="f-serials mono" name="item_serials" rows="2"></textarea>
+      <span class="serial-count sub"></span>
+    </td>
+    <td class="line-total r strong">—</td>
+    <td><button class="del" type="button" title="Удалить">×</button></td>
+  </tr>
+</template>
+{% endblock %}

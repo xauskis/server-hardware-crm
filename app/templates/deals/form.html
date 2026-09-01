@@ -1,0 +1,355 @@
+{% extends "base.html" %}
+{% from "_macros.html" import stage_badge, unit_badge, product_datalist, product_key, empty %}
+
+{% set locked = deal and deal.stage == 'shipped' %}
+
+{% block crumbs %}<div class="crumbs"><a href="/deals">Сделки</a></div>{% endblock %}
+
+{% block actions %}
+  {% if deal %}
+    {{ stage_badge(deal.stage) }}
+    {% if deal.is_open %}
+      {% if reservations %}
+        <form method="post" action="/deals/{{ deal.id }}/release" style="display:inline">
+          <button class="btn" type="submit">Снять резерв</button>
+        </form>
+      {% else %}
+        <form method="post" action="/deals/{{ deal.id }}/reserve" style="display:inline">
+          <button class="btn" type="submit">Зарезервировать</button>
+        </form>
+      {% endif %}
+      <form method="post" action="/deals/{{ deal.id }}/ship" style="display:inline"
+            data-confirm="Отгрузить сделку? Товар спишется со склада, изменить состав будет нельзя.">
+        <button class="btn btn-ok" type="submit">Отгрузить</button>
+      </form>
+    {% endif %}
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+{% if shortages %}
+  <div class="flash err">
+    <span class="ico">!</span>
+    <div>
+      <strong>Не хватает остатка для полного резерва:</strong>
+      <ul style="margin: 6px 0 0; padding-left: 18px">
+        {% for s in shortages %}
+          <li>{{ s.product_name }} — нужно {{ s.needed }}, свободно {{ s.available }} (не хватает {{ s.missing }})</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+{% endif %}
+
+<form method="post" action="{{ ('/deals/' ~ deal.id) if deal else '/deals/new' }}">
+  <div class="grid side">
+    <div>
+      <div class="card">
+        <div class="card-head">
+          <h2>{{ deal.number if deal else 'Новая сделка' }}</h2>
+          <div class="spacer"></div>
+          {% if deal %}<span class="sub">создана {{ deal.created_at | rudatetime }}</span>{% endif %}
+        </div>
+        <div class="card-body">
+          <div class="grid c2" style="gap:12px">
+            <div class="field">
+              <label>Клиент *</label>
+              <select name="partner_id" required {{ 'disabled' if locked }}>
+                <option value="">— выберите клиента —</option>
+                {% for p in partners %}
+                  <option value="{{ p.id }}" {{ 'selected' if preset_partner_id == p.id }}>{{ p.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="field">
+              <label>Тема</label>
+              <input name="title" value="{{ deal.title if deal }}" {{ 'readonly' if locked }}
+                     placeholder="Поставка 4× R740 для ЦОД">
+            </div>
+          </div>
+
+          <div class="grid c4" style="gap:12px">
+            <div class="field">
+              <label>Менеджер</label>
+              <input name="manager" value="{{ deal.manager if deal }}" {{ 'readonly' if locked }}>
+            </div>
+            <div class="field">
+              <label>Склад отгрузки</label>
+              <select name="warehouse_id" {{ 'disabled' if locked }}>
+                <option value="">По умолчанию</option>
+                {% for w in warehouses %}
+                  <option value="{{ w.id }}" {{ 'selected' if deal and deal.warehouse_id == w.id }}>{{ w.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="field">
+              <label>Ожидаемое закрытие</label>
+              <input type="date" name="expected_close" {{ 'readonly' if locked }}
+                     value="{{ deal.expected_close | isodate if deal }}">
+            </div>
+            <div class="field">
+              <label>Оплата</label>
+              <label class="check" style="margin-top:7px">
+                <input type="checkbox" name="paid" value="1" {{ 'checked' if deal and deal.paid }}>
+                Оплачено
+              </label>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Заметки</label>
+            <textarea name="note" style="min-height:56px" {{ 'readonly' if locked }}>{{ deal.note if deal }}</textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Позиции</h2>
+          <div class="spacer"></div>
+          {% if not locked %}<button class="btn btn-sm add-row" type="button">+ Позиция</button>{% endif %}
+        </div>
+
+        {% if locked %}
+          <div class="table-wrap">
+            <table class="t">
+              <thead><tr>
+                <th>Позиция</th><th class="r">Кол-во</th><th class="r">Цена</th>
+                <th class="r">Скидка</th><th class="r">Себест.</th><th class="r">Сумма</th>
+              </tr></thead>
+              <tbody>
+                {% for item in deal.items %}
+                  <tr>
+                    <td><a href="/catalog/{{ item.product_id }}">{{ item.product.display }}</a></td>
+                    <td class="r">{{ item.qty }}</td>
+                    <td class="r">{{ item.price | money }}</td>
+                    <td class="r sub">{{ item.discount_pct }}%</td>
+                    <td class="r sub">{{ item.cost | money }}</td>
+                    <td class="r strong">{{ item.total | money }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td colspan="4">Итого</td>
+                  <td class="r">{{ deal.cost_amount | money }}</td>
+                  <td class="r">{{ deal.amount | money }}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        {% else %}
+          <div class="table-wrap">
+            <table class="items" id="deal-items" data-template="deal-row" data-add=".add-row">
+              <thead><tr>
+                <th style="width:40%">Позиция</th>
+                <th style="width:11%">Кол-во</th>
+                <th style="width:16%">Цена, ₽</th>
+                <th style="width:10%">Скидка %</th>
+                <th style="width:17%" class="r">Сумма</th>
+                <th style="width:36px"></th>
+              </tr></thead>
+              <tbody>
+                {% if deal %}
+                  {% for item in deal.items %}
+                    <tr>
+                      <td>
+                        <input class="pick" list="product-list" value="{{ product_key(item.product) }}"
+                               placeholder="Артикул или название">
+                        <input type="hidden" class="pick-id" name="item_product_id" value="{{ item.product_id }}">
+                      </td>
+                      <td><input class="f-qty r" name="item_qty" type="number" min="1" value="{{ item.qty }}"></td>
+                      <td><input class="f-price r" name="item_price" value="{{ item.price }}" data-touched="1"></td>
+                      <td><input class="f-discount r" name="item_discount" type="number" min="0" max="99" value="{{ item.discount_pct }}"></td>
+                      <td class="line-total r strong">—</td>
+                      <td><button class="del" type="button" title="Удалить">×</button></td>
+                    </tr>
+                  {% endfor %}
+                {% endif %}
+              </tbody>
+            </table>
+          </div>
+          <div class="items-foot">
+            <span class="sub">Цена подставляется из карточки номенклатуры, её можно переписать.</span>
+            <div class="spacer"></div>
+            <span class="items-total">0,00 ₽</span>
+            <button class="btn btn-primary" type="submit">
+              {{ 'Сохранить' if deal else 'Создать сделку' }}
+            </button>
+          </div>
+        {% endif %}
+      </div>
+
+      {% if availability %}
+        <div class="card">
+          <div class="card-head"><h2>Наличие на складе</h2></div>
+          <div class="table-wrap">
+            <table class="t">
+              <thead><tr>
+                <th>Позиция</th><th class="r">Нужно</th><th class="r">Всего</th>
+                <th class="r">Свободно</th><th>Готовность</th>
+              </tr></thead>
+              <tbody>
+                {% for row in availability %}
+                  <tr>
+                    <td><a href="/catalog/{{ row.item.product_id }}">{{ row.item.product.display }}</a></td>
+                    <td class="r">{{ row.item.qty }}</td>
+                    <td class="r sub">{{ row.on_hand }}</td>
+                    <td class="r {{ 'err-text' if row.free < row.item.qty else 'ok-text' }}">{{ row.free }}</td>
+                    <td>
+                      {% if row.free >= row.item.qty %}
+                        <span class="badge ok">хватает</span>
+                      {% else %}
+                        <span class="badge danger">не хватает {{ row.item.qty - row.free }}</span>
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      {% endif %}
+    </div>
+
+    <div>
+      {% if deal %}
+        <div class="card kpi">
+          <div class="label">Сумма сделки</div>
+          <div class="value">{{ deal.amount | money0 }} ₽</div>
+          <div class="hint">
+            себестоимость {{ deal.cost_amount | money0 }} ₽ ·
+            маржа <strong style="color: {{ 'var(--ok)' if deal.margin > 0 else 'var(--danger)' }}">{{ deal.margin | money0 }} ₽ ({{ deal.margin_pct }}%)</strong>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>Стадия</h2></div>
+          <div class="card-body">
+            <form method="post" action="/deals/{{ deal.id }}/stage" class="btn-row">
+              <select name="stage" style="flex:1">
+                {% for code, label in DEAL_STAGES.items() %}
+                  <option value="{{ code }}" {{ 'selected' if deal.stage == code }}>{{ label }}</option>
+                {% endfor %}
+              </select>
+              <button class="btn" type="submit">ОК</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>Документы</h2></div>
+          <div class="card-body">
+            <div class="btn-row" style="margin-bottom: 10px">
+              {% for code, label in DOC_TYPES.items() %}
+                <form method="post" action="/documents/create" style="display:inline">
+                  <input type="hidden" name="deal_id" value="{{ deal.id }}">
+                  <input type="hidden" name="doc_type" value="{{ code }}">
+                  <button class="btn btn-sm" type="submit"
+                          {{ 'disabled' if code in ('upd', 'warranty') and deal.stage not in ('shipped', 'won') }}>
+                    {{ label }}
+                  </button>
+                </form>
+              {% endfor %}
+            </div>
+            {% if documents %}
+              <table class="t">
+                <tbody>
+                  {% for doc in documents %}
+                    <tr>
+                      <td>
+                        <a href="/documents/{{ doc.id }}">{{ DOC_TYPES.get(doc.doc_type) }}</a>
+                        <div class="sub mono">{{ doc.number }} · {{ doc.date | rudate }}</div>
+                      </td>
+                      <td class="r">{{ doc.total | money0 }}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            {% else %}
+              <div class="sub">УПД и гарантийный талон доступны после отгрузки.</div>
+            {% endif %}
+          </div>
+        </div>
+
+        {% if reservations %}
+          <div class="card">
+            <div class="card-head">
+              <h2>Резерв</h2>
+              <div class="spacer"></div>
+              <span class="badge warn">{{ reservations | length }}</span>
+            </div>
+            <table class="t">
+              <tbody>
+                {% for res in reservations %}
+                  <tr>
+                    <td>
+                      {{ res.product.name }}
+                      {% if res.serial_unit %}
+                        <div class="sub mono">
+                          <a href="/stock/units/{{ res.serial_unit_id }}">{{ res.serial_unit.serial_number }}</a>
+                        </div>
+                      {% endif %}
+                    </td>
+                    <td class="r">{{ res.qty }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% endif %}
+
+        {% if sold_units %}
+          <div class="card">
+            <div class="card-head"><h2>Отгруженные экземпляры</h2></div>
+            <table class="t">
+              <tbody>
+                {% for unit in sold_units %}
+                  <tr>
+                    <td>{{ unit.product.name }}
+                        <div class="sub mono">
+                          <a href="/stock/units/{{ unit.id }}">{{ unit.serial_number }}</a>
+                        </div></td>
+                    <td class="r sub nowrap">{{ unit.warranty_until | rudate }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% endif %}
+
+        {% if not locked %}
+          <form method="post" action="/deals/{{ deal.id }}/delete"
+                data-confirm="Удалить сделку {{ deal.number }}?">
+            <button class="btn btn-danger" type="submit" style="width:100%">Удалить сделку</button>
+          </form>
+        {% endif %}
+      {% else %}
+        <div class="card">
+          <div class="card-body sub">
+            Создайте сделку, а затем зарезервируйте товар — экземпляры пометятся
+            как забронированные и не попадут в другую сделку. Отгрузка спишет
+            их со склада и зафиксирует себестоимость.
+          </div>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</form>
+
+{{ product_datalist(products) }}
+
+<template id="deal-row">
+  <tr>
+    <td>
+      <input class="pick" list="product-list" placeholder="Артикул или название">
+      <input type="hidden" class="pick-id" name="item_product_id">
+    </td>
+    <td><input class="f-qty r" name="item_qty" type="number" min="1" value="1"></td>
+    <td><input class="f-price r" name="item_price" value="0.00"></td>
+    <td><input class="f-discount r" name="item_discount" type="number" min="0" max="99" value="0"></td>
+    <td class="line-total r strong">—</td>
+    <td><button class="del" type="button" title="Удалить">×</button></td>
+  </tr>
+</template>
+{% endblock %}

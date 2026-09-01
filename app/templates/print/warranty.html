@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="print-bar no-print">
+  <button class="btn btn-primary" onclick="window.print()">Печать / Сохранить в PDF</button>
+  {% if document.deal_id %}<a class="btn" href="/deals/{{ document.deal_id }}">К сделке</a>{% endif %}
+  <a class="btn" href="/documents">Все документы</a>
+</div>
+
+<div class="paper">
+  {% set s = d.seller %}
+  {% set b = d.buyer %}
+
+  <table>
+    <tr>
+      <td style="vertical-align: top">
+        <strong style="font-size: 15px">{{ s.name }}</strong><br>
+        <span class="req">
+          {{ s.address }}{% if s.phone %}<br>тел. {{ s.phone }}{% endif %}
+          {%- if s.email %} · {{ s.email }}{% endif %}
+        </span>
+      </td>
+      <td class="r req" style="vertical-align: top; width: 36%">
+        ИНН {{ s.inn }}{% if s.kpp %} / КПП {{ s.kpp }}{% endif %}
+      </td>
+    </tr>
+  </table>
+
+  <div class="rule"></div>
+
+  <h1 class="c">Гарантийный талон № {{ document.number }}</h1>
+  <p class="c req" style="margin-top: 0">от {{ document.date | rulongdate }}</p>
+
+  <table style="margin: 14px 0">
+    <tr>
+      <td style="width: 130px; vertical-align: top">Покупатель:</td>
+      <td><strong>{{ b.full_name or b.name }}</strong>{% if b.inn %}, ИНН {{ b.inn }}{% endif %}</td>
+    </tr>
+    <tr>
+      <td>Срок гарантии:</td>
+      <td><strong>{{ d.warranty_months }} мес.</strong> — до {{ d.warranty_until | rulongdate }}</td>
+    </tr>
+    {% if d.deal_number %}
+      <tr><td>Основание:</td><td>{{ d.deal_number }}</td></tr>
+    {% endif %}
+  </table>
+
+  <table class="bordered">
+    <thead>
+      <tr>
+        <th style="width:28px">№</th>
+        <th>Оборудование</th>
+        <th style="width:46px">Кол-во</th>
+        <th style="width:38%">Серийные номера</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in d['items'] %}
+        <tr>
+          <td class="c">{{ item.n }}</td>
+          <td>
+            {{ item.name }}
+            {% if item.part_number %}<div class="req">P/N {{ item.part_number }}</div>{% endif %}
+          </td>
+          <td class="c">{{ item.qty }}</td>
+          <td class="req">
+            {% if item.serials %}{{ item.serials | join(', ') }}{% else %}—{% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <p style="margin-top: 14px"><strong>Условия гарантийного обслуживания</strong></p>
+  <ol style="margin: 6px 0; padding-left: 20px">
+    <li>Гарантия распространяется на оборудование с серийными номерами, указанными
+      в настоящем талоне, и действует с даты передачи товара покупателю.</li>
+    <li>В течение гарантийного срока продавец бесплатно устраняет неисправности,
+      возникшие по вине производителя, путём ремонта либо замены оборудования
+      на аналогичное по характеристикам.</li>
+    <li>Гарантия не распространяется на повреждения, вызванные нарушением условий
+      эксплуатации и хранения, скачками напряжения, попаданием жидкости, механическими
+      повреждениями, а также самостоятельным ремонтом или заменой компонентов.</li>
+    <li>Гарантия прекращается при удалении, повреждении или изменении заводских
+      наклеек и серийных номеров.</li>
+    <li>Для обращения по гарантии предъявите настоящий талон и документ,
+      подтверждающий покупку.</li>
+    <li>Расходные материалы и элементы питания гарантийному обслуживанию не подлежат.</li>
+  </ol>
+
+  <p class="req">
+    Оборудование, бывшее в эксплуатации (refurbished, б/у), обслуживается на общих
+    условиях в пределах срока, указанного выше.
+  </p>
+
+  <div class="sig">
+    <div class="line">
+      <div class="ln"></div>
+      <div class="cap">Продавец{% if d.director %} — {{ d.director }}{% endif %}, М.П.</div>
+    </div>
+    <div class="line">
+      <div class="ln"></div>
+      <div class="cap">С условиями гарантии ознакомлен, покупатель</div>
+    </div>
+  </div>
+</div>
+{% endblock %}

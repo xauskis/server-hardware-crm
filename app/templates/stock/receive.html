@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+
+{% block content %}
+{% set preset = request.query_params.get('product') | int %}
+<form method="post" action="/stock/receive">
+  <div class="grid side">
+    <div class="card">
+      <div class="card-head"><h2>Оприходовать на склад</h2></div>
+      <div class="card-body">
+        <div class="field">
+          <label>Позиция *</label>
+          <select name="product_id" id="product" required>
+            <option value="">— выберите номенклатуру —</option>
+            {% for p in products %}
+              <option value="{{ p.id }}" data-serial="{{ 1 if p.track_serial else 0 }}"
+                      {{ 'selected' if p.id == preset }}>
+                {{ p.sku }} · {{ p.display }}{{ ' (по S/N)' if p.track_serial }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="grid c3" style="gap:12px">
+          <div class="field">
+            <label>Склад *</label>
+            <select name="warehouse_id" required>
+              {% for w in warehouses %}<option value="{{ w.id }}">{{ w.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label>Количество *</label>
+            <input name="qty" id="qty" type="number" min="1" value="1" required>
+          </div>
+          <div class="field">
+            <label>Дата</label>
+            <input type="date" name="date" value="{{ today() | isodate }}">
+          </div>
+        </div>
+
+        <div class="grid c3" style="gap:12px">
+          <div class="field">
+            <label>Себестоимость за единицу, ₽ *</label>
+            <input name="cost" value="0.00" required>
+          </div>
+          <div class="field">
+            <label>Состояние</label>
+            <select name="condition">
+              {% for code, label in CONDITIONS.items() %}
+                <option value="{{ code }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label>Гарантия, месяцев</label>
+            <input name="warranty_months" type="number" min="0" value="0">
+          </div>
+        </div>
+
+        <div class="field" id="serial-box" style="display:none">
+          <label>Серийные номера * <span id="serial-count" class="sub"></span></label>
+          <textarea name="serials" id="serials" style="min-height:120px"
+                    placeholder="По одному в строке:&#10;CN7420015K0042&#10;CN7420015K0043"></textarea>
+          <div class="hint">
+            Количество S/N должно совпадать с количеством. Можно вставить список
+            из письма поставщика — запятые и точки с запятой тоже подойдут.
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Комментарий</label>
+          <input name="comment" placeholder="Например: возврат от клиента, перевод из другого учёта">
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <div class="card-body sub">
+          Это быстрый приход без документа поставщика — для остатков на старте,
+          возвратов и внутренних поступлений. Если товар приходит по накладной,
+          проведите его через
+          <a href="/purchases/receipts/new">поступление</a>: там сохранится
+          поставщик, цены и связь с заказом.
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" type="submit">Оприходовать</button>
+        <a class="btn" href="/stock">Отмена</a>
+      </div>
+    </div>
+  </div>
+</form>
+
+<script>
+(function () {
+  var select = document.getElementById('product');
+  var box = document.getElementById('serial-box');
+  var serials = document.getElementById('serials');
+  var qty = document.getElementById('qty');
+  var counter = document.getElementById('serial-count');
+
+  function tracked() {
+    var option = select.selectedOptions[0];
+    return option && option.dataset.serial === '1';
+  }
+  function toggle() {
+    var on = tracked();
+    box.style.display = on ? '' : 'none';
+    serials.required = on;
+    if (!on) serials.value = '';
+    count();
+  }
+  function count() {
+    if (!tracked()) { counter.textContent = ''; return; }
+    var lines = serials.value.split(/[\n,;\t]+/).filter(function (s) { return s.trim(); });
+    var need = parseInt(qty.value, 10) || 0;
+    counter.textContent = lines.length ? '— введено ' + lines.length + ' из ' + need : '';
+    counter.className = lines.length === need ? 'ok-text' : 'err-text';
+  }
+  select.addEventListener('change', toggle);
+  serials.addEventListener('input', count);
+  qty.addEventListener('input', count);
+  toggle();
+})();
+</script>
+{% endblock %}

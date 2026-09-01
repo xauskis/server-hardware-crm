@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% from "_macros.html" import empty %}
+
+{% block crumbs %}<div class="crumbs"><a href="/integrations">Интеграции</a></div>{% endblock %}
+
+{% block actions %}
+  <a class="btn" href="/integrations/stock">Пересчитать</a>
+  <a class="btn" href="/stock">К остаткам CRM</a>
+{% endblock %}
+
+{% block content %}
+{% if note %}
+  <div class="flash warn-flash"><span class="ico">⚙</span><div>{{ note }}</div></div>
+{% endif %}
+
+{% if diffs %}
+  <div class="grid c3">
+    <div class="card kpi">
+      <div class="label">Позиций сверено</div>
+      <div class="value">{{ diffs | length }}</div>
+      <div class="hint">с ненулевым остатком хотя бы с одной стороны</div>
+    </div>
+    <div class="card kpi">
+      <div class="label">Расхождений</div>
+      <div class="value {{ 'neg' if mismatched else 'pos' }}">{{ mismatched | length }}</div>
+      <div class="hint">{{ 'требуют разбора' if mismatched else 'данные совпадают' }}</div>
+    </div>
+    <div class="card kpi">
+      <div class="label">Суммарная разница</div>
+      <div class="value">{{ mismatched | sum(attribute='delta') | num }}</div>
+      <div class="hint">единиц: CRM минус 1С</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>Сравнение остатков</h2></div>
+    <div class="table-wrap">
+      <table class="t">
+        <thead><tr>
+          <th>Позиция</th><th>Ref_Key в 1С</th>
+          <th class="r">CRM</th><th class="r">1С</th><th class="r">Разница</th><th></th>
+        </tr></thead>
+        <tbody>
+          {% for diff in diffs %}
+            <tr>
+              <td>
+                <a href="/catalog/{{ diff.product.id }}">{{ diff.product.display }}</a>
+                <div class="sub mono">{{ diff.product.sku }}</div>
+              </td>
+              <td class="mono sub">
+                {{ diff.product.onec_ref | truncate(18) if diff.product.onec_ref else 'не выгружена' }}
+              </td>
+              <td class="r strong">{{ diff.crm_qty }}</td>
+              <td class="r">{{ diff.onec_qty }}</td>
+              <td class="r strong {{ 'err-text' if not diff.matched }}">
+                {{ '%+d' | format(diff.delta) if not diff.matched else '0' }}
+              </td>
+              <td>
+                {% if diff.matched %}
+                  <span class="badge ok">совпадает</span>
+                {% elif diff.delta > 0 %}
+                  <span class="badge warn">нет в 1С</span>
+                {% else %}
+                  <span class="badge danger">лишнее в 1С</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% else %}
+  <div class="card">
+    {{ empty('Сверка не выполнялась — подключите 1С в настройках интеграций.', '⇄') }}
+  </div>
+{% endif %}
+
+<div class="card">
+  <div class="card-body sub">
+    Сверка только читает данные из 1С и ничего в ней не меняет. Ведущая система
+    по складу — CRM, поэтому расхождение обычно означает, что в 1С не проведён
+    документ поступления или реализации. Проводит их бухгалтер: автоматическое
+    создание документов зависит от конфигурации и здесь сознательно не делается.
+  </div>
+</div>
+{% endblock %}

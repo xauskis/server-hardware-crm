@@ -1,0 +1,312 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pub_badge, channel_badge, empty %}
+
+{% set is_news = kind == 'news' %}
+
+{% block crumbs %}
+  <div class="crumbs">
+    <a href="/marketing">Маркетинг</a> ·
+    <a href="/marketing/{{ 'news' if is_news else 'articles' }}">{{ 'Новости' if is_news else 'Статьи' }}</a>
+  </div>
+{% endblock %}
+
+{% block actions %}
+  {% if publication %}
+    {{ pub_badge(publication.status) }}
+    {% if publication.status == 'published' %}
+      <form method="post" action="/marketing/{{ publication.id }}/unpublish" style="display:inline"
+            data-confirm="Снять материал с публикации?">
+        <button class="btn" type="submit">Снять с публикации</button>
+      </form>
+    {% endif %}
+    <button class="btn btn-ok" type="submit" form="editor-form"
+            formaction="/marketing/{{ publication.id }}/publish">
+      {{ 'Опубликовать заново' if publication.status == 'published' else 'Опубликовать сейчас' }}
+    </button>
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+<form method="post" id="editor-form"
+      action="{{ ('/marketing/' ~ publication.id) if publication else '/marketing/new' }}">
+  <input type="hidden" name="kind" value="{{ kind }}">
+
+  <div class="grid side">
+    <div>
+      <div class="card">
+        <div class="card-body">
+          <div class="field">
+            <label>Заголовок *</label>
+            <input name="title" id="title" required autofocus
+                   style="font-size:17px; font-weight:600"
+                   value="{{ publication.title if publication }}"
+                   placeholder="{{ 'Поступила партия серверов Dell R740' if is_news else 'Чем refurb-серверы отличаются от новых: разбор для закупщика' }}">
+          </div>
+          <div class="field">
+            <label>Краткое описание</label>
+            <textarea name="summary" style="min-height:54px"
+                      placeholder="Две-три строки для карточки на сайте и для поста в канале">{{ publication.summary if publication }}</textarea>
+            <div class="hint">Если оставить пустым, возьмётся начало текста.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Текст</h2>
+          <div class="spacer"></div>
+          <div class="tabs-inline">
+            <button class="btn btn-sm active" type="button" data-pane="write">Редактор</button>
+            <button class="btn btn-sm" type="button" data-pane="preview">Предпросмотр</button>
+          </div>
+        </div>
+
+        <div class="editor-toolbar" id="toolbar">
+          <button class="btn btn-sm" type="button" data-wrap="**" title="Жирный"><b>Ж</b></button>
+          <button class="btn btn-sm" type="button" data-wrap="*" title="Курсив"><i>К</i></button>
+          <button class="btn btn-sm" type="button" data-prefix="## " title="Заголовок">H</button>
+          <button class="btn btn-sm" type="button" data-prefix="- " title="Список">•</button>
+          <button class="btn btn-sm" type="button" data-prefix="1. " title="Нумерованный список">1.</button>
+          <button class="btn btn-sm" type="button" data-prefix="&gt; " title="Цитата">&raquo;</button>
+          <button class="btn btn-sm" type="button" data-wrap="`" title="Код">&lt;/&gt;</button>
+          <button class="btn btn-sm" type="button" data-insert="[текст](https://)" title="Ссылка">🔗</button>
+          <button class="btn btn-sm" type="button" data-insert="![описание](https://)" title="Изображение">🖼</button>
+          <button class="btn btn-sm" type="button" data-insert="&#10;---&#10;" title="Разделитель">—</button>
+        </div>
+
+        <div class="pane" data-pane="write">
+          <textarea name="body" id="body" class="editor-area"
+                    placeholder="Поддерживается простая разметка: **жирный**, *курсив*, ## заголовок, - список, [ссылка](адрес), ![картинка](адрес)">{{ publication.body if publication }}</textarea>
+        </div>
+        <div class="pane" data-pane="preview" hidden>
+          <div class="article-body" id="preview">{{ preview | safe if preview else '' }}</div>
+        </div>
+
+        <div class="items-foot">
+          <span class="sub" id="stats">—</span>
+          <div class="spacer"></div>
+          <button class="btn btn-primary" type="submit">
+            {{ 'Сохранить' if publication else 'Создать черновик' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <div class="card-head"><h2>Публикация</h2></div>
+        <div class="card-body">
+          <div class="field">
+            <label>Каналы</label>
+            {% set chosen = publication.target_list if publication else ['site'] %}
+            {% for code, label in CHANNELS.items() %}
+              <label class="check" style="margin-bottom:6px">
+                <input type="checkbox" name="targets" value="{{ code }}"
+                       {{ 'checked' if code in chosen }}>
+                {{ label }}
+                {% if code == 'telegram' and not (settings.telegram_enabled and settings.telegram_bot_token) %}
+                  <span class="badge">не настроен</span>
+                {% elif code == 'vk' and not (settings.vk_enabled and settings.vk_access_token) %}
+                  <span class="badge">не настроен</span>
+                {% endif %}
+              </label>
+            {% endfor %}
+            <div class="hint">
+              Сайт получает материал через фид — отдельная отправка не нужна.
+            </div>
+          </div>
+
+          {% if publication %}
+            <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border)">
+              {% if is_news %}
+                <div class="field">
+                  <label>Выпустить автоматически</label>
+                  <input type="datetime-local" name="publish_at" form="schedule-form"
+                         value="{{ publication.publish_at.strftime('%Y-%m-%dT%H:%M') if publication.publish_at }}">
+                  <div class="hint">Публикация уйдёт сама, проверка раз в минуту.</div>
+                </div>
+                <button class="btn" type="submit" form="schedule-form" style="width:100%">
+                  {{ 'Перенести' if publication.status == 'scheduled' else 'Запланировать' }}
+                </button>
+              {% else %}
+                <div class="sub">
+                  Статьи публикуются вручную — кнопка «Опубликовать сейчас» в шапке.
+                </div>
+              {% endif %}
+            </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Оформление</h2></div>
+        <div class="card-body">
+          {% if not is_news %}
+            <div class="field">
+              <label>Раздел</label>
+              <select name="category">
+                <option value="">—</option>
+                {% for category in categories %}
+                  <option value="{{ category }}"
+                          {{ 'selected' if publication and publication.category == category }}>{{ category }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          {% endif %}
+          <div class="field">
+            <label>Автор</label>
+            <input name="author" value="{{ publication.author if publication }}">
+          </div>
+          <div class="field">
+            <label>Теги</label>
+            <input name="tags" value="{{ publication.tags if publication }}"
+                   placeholder="серверы, Dell, refurb">
+            <div class="hint">Через запятую — уходят в фид массивом.</div>
+          </div>
+          <div class="field">
+            <label>Обложка</label>
+            <input name="cover_url" class="mono" value="{{ publication.cover_url if publication }}"
+                   placeholder="https://example.ru/image.jpg">
+          </div>
+          <div class="field">
+            <label>Адрес материала (slug)</label>
+            <input name="slug" class="mono" value="{{ publication.slug if publication }}"
+                   placeholder="сформируется из заголовка">
+          </div>
+        </div>
+      </div>
+
+      {% if publication %}
+        <div class="card">
+          <div class="card-head"><h2>Доставка</h2></div>
+          {% if deliveries %}
+            <table class="t">
+              <tbody>
+                {% for delivery in deliveries %}
+                  <tr>
+                    <td>
+                      {{ channel_badge(delivery) }}
+                      {% if delivery.sent_at %}<div class="sub">{{ delivery.sent_at | rudatetime }}</div>{% endif %}
+                      {% if delivery.error %}<div class="sub err-text">{{ delivery.error }}</div>{% endif %}
+                    </td>
+                    <td class="r">
+                      {% if delivery.channel != 'site' %}
+                        <form method="post" action="/marketing/delivery/{{ delivery.id }}/retry">
+                          <button class="btn btn-sm" type="submit">↻</button>
+                        </form>
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          {% else %}
+            <div class="card-body sub">Материал ещё не публиковался.</div>
+          {% endif %}
+        </div>
+
+        {% if publication.status == 'published' %}
+          <div class="card">
+            <div class="card-head"><h2>Ссылки</h2></div>
+            <div class="card-body">
+              <div class="feed-list">
+                <div><span class="sub">В фиде</span>
+                  <code>{{ feed_base }}/feed/item/{{ publication.slug }}.json</code></div>
+                {% if public_url %}
+                  <div><span class="sub">На сайте</span><code>{{ public_url }}</code></div>
+                {% endif %}
+              </div>
+              <div class="sub" style="margin-top:10px">Просмотров через фид: {{ publication.views }}</div>
+            </div>
+          </div>
+        {% endif %}
+
+        <form method="post" action="/marketing/{{ publication.id }}/delete"
+              data-confirm="Удалить «{{ publication.title }}» безвозвратно?">
+          <button class="btn btn-danger" type="submit" style="width:100%">Удалить</button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+</form>
+
+{% if publication and is_news %}
+  <form method="post" action="/marketing/{{ publication.id }}/schedule" id="schedule-form"></form>
+{% endif %}
+
+<script>
+(function () {
+  var body = document.getElementById('body');
+  var preview = document.getElementById('preview');
+  var stats = document.getElementById('stats');
+  if (!body) return;
+
+  function updateStats() {
+    var text = body.value.trim();
+    var words = text ? text.split(/\s+/).length : 0;
+    var minutes = Math.max(1, Math.round(words / 180));
+    stats.textContent = words + ' слов · ' + body.value.length + ' знаков · ~' + minutes + ' мин чтения';
+  }
+  body.addEventListener('input', updateStats);
+  updateStats();
+
+  // Вкладки «Редактор / Предпросмотр»
+  var timer = null;
+  document.querySelectorAll('[data-pane]').forEach(function (element) {
+    if (element.tagName !== 'BUTTON') return;
+    element.addEventListener('click', function () {
+      var target = element.dataset.pane;
+      document.querySelectorAll('.tabs-inline .btn').forEach(function (b) {
+        b.classList.toggle('active', b === element);
+      });
+      document.querySelectorAll('.pane').forEach(function (pane) {
+        pane.hidden = pane.dataset.pane !== target;
+      });
+      if (target === 'preview') refresh();
+    });
+  });
+
+  function refresh() {
+    // Рендерим на сервере тем же кодом, что и при публикации,
+    // чтобы предпросмотр не расходился с результатом.
+    var data = new FormData();
+    data.append('body', body.value);
+    fetch('/marketing/preview', {method: 'POST', body: data})
+      .then(function (r) { return r.text(); })
+      .then(function (html) { preview.innerHTML = html || '<p class="sub">Пусто</p>'; })
+      .catch(function () { preview.innerHTML = '<p class="err-text">Не удалось построить предпросмотр</p>'; });
+  }
+
+  body.addEventListener('input', function () {
+    clearTimeout(timer);
+    var pane = document.querySelector('.pane[data-pane="preview"]');
+    if (pane && !pane.hidden) timer = setTimeout(refresh, 400);
+  });
+
+  // Панель разметки
+  document.getElementById('toolbar').addEventListener('click', function (event) {
+    var button = event.target.closest('button');
+    if (!button) return;
+    var start = body.selectionStart, end = body.selectionEnd;
+    var selected = body.value.slice(start, end);
+    var replacement = selected;
+
+    if (button.dataset.wrap) {
+      var mark = button.dataset.wrap;
+      replacement = mark + (selected || 'текст') + mark;
+    } else if (button.dataset.prefix) {
+      var prefix = button.dataset.prefix.replace('&gt;', '>');
+      replacement = (selected || 'текст').split('\n').map(function (line) {
+        return prefix + line;
+      }).join('\n');
+    } else if (button.dataset.insert) {
+      replacement = button.dataset.insert;
+    }
+
+    body.setRangeText(replacement, start, end, 'end');
+    body.focus();
+    updateStats();
+  });
+})();
+</script>
+{% endblock %}

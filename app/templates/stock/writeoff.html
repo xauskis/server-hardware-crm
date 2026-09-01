@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+
+{% block content %}
+<form method="post" action="/stock/writeoff" data-confirm="Списать товар со склада? Операция отражается в журнале движений.">
+  <div class="grid side">
+    <div class="card">
+      <div class="card-head"><h2>Списание со склада</h2></div>
+      <div class="card-body">
+        <div class="field">
+          <label>Позиция *</label>
+          <select name="product_id" id="product" required>
+            <option value="">— выберите номенклатуру —</option>
+            {% for p in products %}
+              <option value="{{ p.id }}" data-serial="{{ 1 if p.track_serial else 0 }}">
+                {{ p.sku }} · {{ p.display }}{{ ' (по S/N)' if p.track_serial }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="grid c3" style="gap:12px">
+          <div class="field">
+            <label>Склад *</label>
+            <select name="warehouse_id" required>
+              {% for w in warehouses %}<option value="{{ w.id }}">{{ w.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field" id="qty-box">
+            <label>Количество *</label>
+            <input name="qty" type="number" min="1" value="1">
+          </div>
+          <div class="field">
+            <label>Дата</label>
+            <input type="date" name="date" value="{{ today() | isodate }}">
+          </div>
+        </div>
+
+        <div class="field" id="serial-box" style="display:none">
+          <label>Серийные номера списываемых экземпляров *</label>
+          <textarea name="serials" style="min-height:110px" placeholder="По одному в строке"></textarea>
+          <div class="hint">
+            Количество определяется по числу указанных S/N. Списать можно только
+            свободные экземпляры: зарезервированные под сделку сначала освободите.
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Причина списания *</label>
+          <input name="comment" required placeholder="Брак, утилизация, недостача по инвентаризации">
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <div class="card-body sub">
+          Списание не удаляет историю: экземпляр получает статус «Списано»
+          и остаётся в базе вместе со всеми движениями. Так можно ответить на
+          вопрос «а куда делся этот диск» через год.
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-danger" type="submit">Списать</button>
+        <a class="btn" href="/stock">Отмена</a>
+      </div>
+    </div>
+  </div>
+</form>
+
+<script>
+(function () {
+  var select = document.getElementById('product');
+  var serialBox = document.getElementById('serial-box');
+  var qtyBox = document.getElementById('qty-box');
+  function toggle() {
+    var option = select.selectedOptions[0];
+    var tracked = option && option.dataset.serial === '1';
+    serialBox.style.display = tracked ? '' : 'none';
+    qtyBox.style.display = tracked ? 'none' : '';
+    serialBox.querySelector('textarea').required = !!tracked;
+  }
+  select.addEventListener('change', toggle);
+  toggle();
+})();
+</script>
+{% endblock %}

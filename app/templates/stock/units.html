@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% from "_macros.html" import unit_badge, condition_badge, empty %}
+
+{% block actions %}
+  <a class="btn btn-primary" href="/stock/receive">Оприходовать</a>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <form class="filters auto" method="get" action="/stock/units">
+    <div class="field grow">
+      <label>Поиск по S/N или позиции</label>
+      <input name="q" value="{{ search }}" placeholder="Введите серийный номер целиком или частично">
+    </div>
+    <div class="field">
+      <label>Статус</label>
+      <select name="status">
+        <option value="">На складе и в работе</option>
+        {% for code, label in UNIT_STATUSES.items() %}
+          <option value="{{ code }}" {{ 'selected' if status == code }}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label>Состояние</label>
+      <select name="condition">
+        <option value="">Любое</option>
+        {% for code, label in CONDITIONS.items() %}
+          <option value="{{ code }}" {{ 'selected' if condition == code }}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label>Склад</label>
+      <select name="warehouse">
+        <option value="">Все</option>
+        {% for w in warehouses %}
+          <option value="{{ w.id }}" {{ 'selected' if w.id == warehouse_id }}>{{ w.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button class="btn" type="submit">Найти</button>
+  </form>
+
+  {% if rows %}
+    <div class="table-wrap">
+      <table class="t">
+        <thead><tr>
+          <th>Серийный номер</th><th>Позиция</th><th>Состояние</th><th>Статус</th>
+          <th>Склад</th><th>Поступил</th><th>Гарантия до</th><th class="r">Себест.</th>
+        </tr></thead>
+        <tbody>
+          {% for unit in rows %}
+            <tr>
+              <td class="mono strong"><a href="/stock/units/{{ unit.id }}">{{ unit.serial_number }}</a></td>
+              <td><a href="/catalog/{{ unit.product_id }}">{{ unit.product.display }}</a></td>
+              <td>{{ condition_badge(unit.condition) }}</td>
+              <td>{{ unit_badge(unit.status) }}</td>
+              <td class="sub">{{ unit.warehouse.name if unit.warehouse else '—' }}</td>
+              <td class="sub nowrap">{{ unit.received_at | rudate }}</td>
+              <td class="sub nowrap">
+                {% if unit.warranty_until %}
+                  <span class="{{ 'err-text' if unit.warranty_until < today() }}">{{ unit.warranty_until | rudate }}</span>
+                {% else %}—{% endif %}
+              </td>
+              <td class="r">{{ unit.cost | money }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if rows | length == 500 %}
+      <div class="card-body sub">Показаны первые 500 записей — уточните фильтр.</div>
+    {% endif %}
+  {% else %}
+    {{ empty('Экземпляров не найдено', '⬚') }}
+  {% endif %}
+</div>
+{% endblock %}

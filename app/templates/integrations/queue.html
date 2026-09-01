@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% from "_macros.html" import sync_badge, empty %}
+
+{% block crumbs %}<div class="crumbs"><a href="/integrations">Интеграции</a></div>{% endblock %}
+
+{% block actions %}
+  <form method="post" action="/integrations/enqueue/partners" style="display:inline">
+    <button class="btn" type="submit">Поставить контрагентов</button>
+  </form>
+  <form method="post" action="/integrations/enqueue/products" style="display:inline">
+    <button class="btn" type="submit">Поставить номенклатуру</button>
+  </form>
+  <form method="post" action="/integrations/queue/process" style="display:inline">
+    <button class="btn btn-primary" type="submit" {{ 'disabled' if not pending }}>
+      Выгрузить в 1С{% if pending %} ({{ pending }}){% endif %}
+    </button>
+  </form>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <form class="filters auto" method="get" action="/integrations/queue">
+    <div class="field">
+      <label>Статус</label>
+      <select name="status">
+        <option value="">Все</option>
+        {% for code, label in SYNC_STATUSES.items() %}
+          <option value="{{ code }}" {{ 'selected' if status == code }}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button class="btn" type="submit">Показать</button>
+    <div class="spacer" style="flex:1"></div>
+    <form method="post" action="/integrations/queue/clear" style="display:inline"
+          data-confirm="Удалить завершённые задачи из журнала?">
+      <button class="btn btn-sm" type="submit">Очистить завершённые</button>
+    </form>
+  </form>
+
+  {% if tasks %}
+    <div class="table-wrap">
+      <table class="t">
+        <thead><tr>
+          <th>Создана</th><th>Объект</th><th>Что выгружаем</th><th>Статус</th>
+          <th class="c">Попыток</th><th>Ref_Key в 1С</th><th>Результат</th><th></th>
+        </tr></thead>
+        <tbody>
+          {% for task in tasks %}
+            <tr>
+              <td class="nowrap sub">{{ task.created_at | rudatetime }}</td>
+              <td>
+                {% if task.entity_type == 'partner' %}
+                  <a href="/partners/{{ task.entity_id }}">{{ labels[task.id] }}</a>
+                {% elif task.entity_type == 'product' %}
+                  <a href="/catalog/{{ task.entity_id }}">{{ labels[task.id] }}</a>
+                {% else %}{{ labels[task.id] }}{% endif %}
+              </td>
+              <td class="sub">{{ SYNC_ENTITIES.get(task.entity_type, task.entity_type) }}</td>
+              <td>
+                {{ sync_badge(task.status) }}
+                {% if task.is_stub %}<div class="sub">заглушка</div>{% endif %}
+              </td>
+              <td class="c sub">{{ task.attempts }}</td>
+              <td class="mono sub">{{ task.external_ref | truncate(20) if task.external_ref else '—' }}</td>
+              <td class="sub">{{ task.last_error or '—' }}</td>
+              <td class="r">
+                {% if task.status in ('error', 'skipped') %}
+                  <form method="post" action="/integrations/queue/{{ task.id }}/retry">
+                    <button class="btn btn-sm" type="submit">Повторить</button>
+                  </form>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {{ empty('Очередь пуста. Проверенные контрагенты попадают сюда автоматически.', '⇄') }}
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="card-body sub">
+    Обмен идёт через очередь, а не в момент нажатия кнопки: если 1С недоступна,
+    работа в CRM не останавливается — задача остаётся в очереди и уходит позже.
+    Контрагент без пройденной проверки помечается как «Пропущено» с указанием
+    причины и в 1С не попадает.
+  </div>
+</div>
+{% endblock %}

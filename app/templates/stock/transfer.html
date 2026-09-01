@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+
+{% block content %}
+<form method="post" action="/stock/transfer">
+  <div class="grid side">
+    <div class="card">
+      <div class="card-head"><h2>Перемещение между складами</h2></div>
+      <div class="card-body">
+        <div class="field">
+          <label>Позиция *</label>
+          <select name="product_id" id="product" required>
+            <option value="">— выберите номенклатуру —</option>
+            {% for p in products %}
+              <option value="{{ p.id }}" data-serial="{{ 1 if p.track_serial else 0 }}">
+                {{ p.sku }} · {{ p.display }}{{ ' (по S/N)' if p.track_serial }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="grid c2" style="gap:12px">
+          <div class="field">
+            <label>Откуда *</label>
+            <select name="from_warehouse_id" required>
+              {% for w in warehouses %}<option value="{{ w.id }}">{{ w.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label>Куда *</label>
+            <select name="to_warehouse_id" required>
+              {% for w in warehouses %}
+                <option value="{{ w.id }}" {{ 'selected' if loop.index == 2 }}>{{ w.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="grid c2" style="gap:12px">
+          <div class="field" id="qty-box">
+            <label>Количество *</label>
+            <input name="qty" type="number" min="1" value="1">
+          </div>
+          <div class="field">
+            <label>Дата</label>
+            <input type="date" name="date" value="{{ today() | isodate }}">
+          </div>
+        </div>
+
+        <div class="field" id="serial-box" style="display:none">
+          <label>Серийные номера *</label>
+          <textarea name="serials" style="min-height:110px" placeholder="По одному в строке"></textarea>
+        </div>
+
+        <div class="field">
+          <label>Комментарий</label>
+          <input name="comment" placeholder="Отправка в филиал, перенос в зону хранения">
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <div class="card-body sub">
+          Перемещать можно только свободные экземпляры. Если товар зарезервирован
+          под сделку, сначала снимите резерв — иначе резерв указывал бы на склад,
+          где товара уже нет.
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" type="submit">Переместить</button>
+        <a class="btn" href="/stock">Отмена</a>
+      </div>
+    </div>
+  </div>
+</form>
+
+<script>
+(function () {
+  var select = document.getElementById('product');
+  var serialBox = document.getElementById('serial-box');
+  var qtyBox = document.getElementById('qty-box');
+  function toggle() {
+    var option = select.selectedOptions[0];
+    var tracked = option && option.dataset.serial === '1';
+    serialBox.style.display = tracked ? '' : 'none';
+    qtyBox.style.display = tracked ? 'none' : '';
+    serialBox.querySelector('textarea').required = !!tracked;
+  }
+  select.addEventListener('change', toggle);
+  toggle();
+})();
+</script>
+{% endblock %}

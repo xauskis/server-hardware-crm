@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% from "_macros.html" import unit_badge, condition_badge, move_badge, empty %}
+
+{% block crumbs %}<div class="crumbs"><a href="/catalog">Номенклатура</a> · {{ product.sku }}</div>{% endblock %}
+
+{% block actions %}
+  <a class="btn" href="/stock/receive?product={{ product.id }}">Оприходовать</a>
+  <a class="btn" href="/catalog/{{ product.id }}/edit">Изменить</a>
+  <form method="post" action="/catalog/{{ product.id }}/archive" style="display:inline"
+        data-confirm="{{ 'Вернуть позицию в работу?' if not product.is_active else 'Отправить позицию в архив?' }}">
+    <button class="btn {{ 'btn-danger' if product.is_active }}" type="submit">
+      {{ 'Из архива' if not product.is_active else 'В архив' }}
+    </button>
+  </form>
+{% endblock %}
+
+{% block content %}
+<div class="grid c4">
+  <div class="card kpi">
+    <div class="label">На складе</div>
+    <div class="value">{{ on_hand | num }}</div>
+    <div class="hint">свободно {{ on_hand - reserved }} · в резерве {{ reserved }}</div>
+  </div>
+  <div class="card kpi">
+    <div class="label">Себестоимость</div>
+    <div class="value">{{ cost | money0 }} ₽</div>
+    <div class="hint">на сумму {{ (cost * on_hand) | money0 }} ₽</div>
+  </div>
+  <div class="card kpi">
+    <div class="label">Цена продажи</div>
+    <div class="value">{{ product.sale_price | money0 }} ₽</div>
+    <div class="hint">
+      {% if cost and product.sale_price %}
+        наценка {{ ((product.sale_price - cost) / cost * 100) | round(0) | int }}%
+      {% else %}цена не задана{% endif %}
+    </div>
+  </div>
+  <div class="card kpi">
+    <div class="label">Продано за 90 дней</div>
+    <div class="value">{{ sold_90 | num }}</div>
+    <div class="hint">{% if incoming %}в пути: {{ incoming }}{% else %}заказов в пути нет{% endif %}</div>
+  </div>
+</div>
+
+<div class="grid side">
+  <div>
+    {% if product.track_serial %}
+      <div class="card">
+        <div class="card-head">
+          <h2>Экземпляры</h2>
+          <div class="spacer"></div>
+          <span class="badge">{{ units | length }}</span>
+        </div>
+        {% if units %}
+          <div class="table-wrap">
+            <table class="t">
+              <thead><tr>
+                <th>Серийный номер</th><th>Состояние</th><th>Статус</th>
+                <th>Склад</th><th>Гарантия</th><th class="r">Себест.</th>
+              </tr></thead>
+              <tbody>
+                {% for unit in units %}
+                  <tr>
+                    <td class="mono"><a href="/stock/units/{{ unit.id }}">{{ unit.serial_number }}</a></td>
+                    <td>{{ condition_badge(unit.condition) }}</td>
+                    <td>{{ unit_badge(unit.status) }}</td>
+                    <td class="sub">{{ unit.warehouse.name if unit.warehouse else '—' }}</td>
+                    <td class="sub nowrap">{{ unit.warranty_until | rudate }}</td>
+                    <td class="r">{{ unit.cost | money }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}{{ empty('Ни одного экземпляра пока не оприходовано', '⬚') }}{% endif %}
+      </div>
+    {% endif %}
+
+    <div class="card">
+      <div class="card-head"><h2>История движений</h2></div>
+      {% if moves %}
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr>
+              <th>Дата</th><th>Операция</th><th>S/N</th><th>Откуда</th><th>Куда</th>
+              <th class="r">Кол-во</th><th class="r">Себест.</th><th>Комментарий</th>
+            </tr></thead>
+            <tbody>
+              {% for move in moves %}
+                <tr>
+                  <td class="nowrap sub">{{ move.doc_date | rudate }}</td>
+                  <td>{{ move_badge(move.move_type) }}</td>
+                  <td class="mono">
+                    {% if move.serial_unit %}
+                      <a href="/stock/units/{{ move.serial_unit_id }}">{{ move.serial_unit.serial_number }}</a>
+                    {% else %}—{% endif %}
+                  </td>
+                  <td class="sub">{{ move.warehouse_from.name if move.warehouse_from else '—' }}</td>
+                  <td class="sub">{{ move.warehouse_to.name if move.warehouse_to else '—' }}</td>
+                  <td class="r">{{ move.qty }}</td>
+                  <td class="r">{{ move.cost | money }}</td>
+                  <td class="sub">{{ move.comment }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}{{ empty('Движений не было', '⇄') }}{% endif %}
+    </div>
+  </div>
+
+  <div>
+    <div class="card">
+      <div class="card-head"><h2>Характеристики</h2></div>
+      <div class="card-body">
+        <dl class="dl">
+          <dt>Артикул</dt><dd class="mono">{{ product.sku }}</dd>
+          <dt>Part number</dt><dd class="mono">{{ product.part_number or '—' }}</dd>
+          <dt>Категория</dt><dd>{{ product.category.name if product.category else '—' }}</dd>
+          <dt>Производитель</dt><dd>{{ product.manufacturer.name if product.manufacturer else '—' }}</dd>
+          <dt>Форм-фактор</dt><dd>{{ product.form_factor or '—' }}</dd>
+          <dt>Единица</dt><dd>{{ product.unit }}</dd>
+          <dt>Учёт</dt><dd>{{ 'по серийным номерам' if product.track_serial else 'количественный' }}</dd>
+          <dt>Мин. остаток</dt><dd>{{ product.min_stock or '—' }}</dd>
+        </dl>
+        {% if product.specs %}
+          <div style="margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border)">
+            <div class="sub" style="margin-bottom: 4px">Конфигурация</div>
+            <div style="white-space: pre-wrap">{{ product.specs }}</div>
+          </div>
+        {% endif %}
+        {% if product.note %}
+          <div style="margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border)">
+            <div class="sub" style="margin-bottom: 4px">Примечание</div>
+            <div style="white-space: pre-wrap">{{ product.note }}</div>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if by_warehouse %}
+      <div class="card">
+        <div class="card-head"><h2>По складам</h2></div>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>Склад</th><th class="r">Всего</th><th class="r">Резерв</th></tr></thead>
+            <tbody>
+              {% for row in by_warehouse %}
+                <tr>
+                  <td><a href="/stock?warehouse={{ row.warehouse.id }}">{{ row.warehouse.name }}</a></td>
+                  <td class="r strong">{{ row.qty }}</td>
+                  <td class="r sub">{{ row.reserved or '—' }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    {% endif %}
+
+    <div class="card">
+      <div class="card-head"><h2>Действия</h2></div>
+      <div class="card-body btn-row">
+        <a class="btn btn-sm" href="/stock/receive">Приход</a>
+        <a class="btn btn-sm" href="/stock/transfer">Переместить</a>
+        <a class="btn btn-sm" href="/stock/writeoff">Списать</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

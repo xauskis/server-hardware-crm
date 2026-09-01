@@ -1,0 +1,265 @@
+{% extends "base.html" %}
+
+{% block actions %}
+  <a class="btn" href="/integrations/queue">Очередь обмена{% if queue.pending %} ({{ queue.pending }}){% endif %}</a>
+  <a class="btn" href="/integrations/stock">Сверка остатков</a>
+{% endblock %}
+
+{% block content %}
+<div class="grid c4">
+  <div class="card kpi">
+    <div class="label">Контрагенты в 1С</div>
+    <div class="value">{{ partners_in_onec }} <span class="sub" style="font-size:15px">/ {{ partners_total }}</span></div>
+    <div class="hint">выгружаются после проверки KYC</div>
+  </div>
+  <div class="card kpi">
+    <div class="label">Номенклатура в 1С</div>
+    <div class="value">{{ products_in_onec }} <span class="sub" style="font-size:15px">/ {{ products_total }}</span></div>
+    <div class="hint">склад ведётся в CRM</div>
+  </div>
+  <div class="card kpi">
+    <div class="label">В очереди</div>
+    <div class="value {{ 'neg' if queue.error else '' }}">{{ queue.pending }}</div>
+    <div class="hint">выгружено {{ queue.sent }}, ошибок {{ queue.error }}</div>
+  </div>
+  <div class="card kpi">
+    <div class="label">Режим работы</div>
+    <div class="value" style="font-size: 18px">
+      {% if settings.onec_enabled and settings.onec_base_url %}Боевой{% else %}Заглушка{% endif %}
+    </div>
+    <div class="hint">
+      {% if settings.onec_enabled and settings.onec_base_url %}
+        {{ settings.preset_title }}
+      {% else %}данные наружу не уходят{% endif %}
+    </div>
+  </div>
+</div>
+
+<form method="post" action="/integrations">
+  <div class="grid c2">
+
+    <div class="card">
+      <div class="card-head">
+        <h2>Контур.Фокус — проверка контрагентов</h2>
+        <div class="spacer"></div>
+        <span class="badge {{ 'ok' if settings.focus_api_key else 'warn' }}">
+          {{ 'ключ задан' if settings.focus_api_key else 'заглушка' }}
+        </span>
+      </div>
+      <div class="card-body">
+        <div class="field">
+          <label class="check">
+            <input type="checkbox" name="focus_enabled" value="1" {{ 'checked' if settings.focus_enabled }}>
+            Использовать Контур.Фокус
+          </label>
+        </div>
+        <div class="field">
+          <label>Ключ доступа</label>
+          <input name="focus_api_key" class="mono" value="{{ settings.focus_api_key }}"
+                 placeholder="выдаётся вместе с подключением API">
+          <div class="hint">
+            Пока поле пустое, проверки идут на заглушке — интерфейс и правила
+            работают, но данные вымышленные.
+          </div>
+        </div>
+        <div class="field">
+          <label>Адрес API</label>
+          <input name="focus_base_url" class="mono" value="{{ settings.focus_base_url }}">
+        </div>
+        <div class="field">
+          <label>Перепроверять контрагента раз в, дней</label>
+          <input name="focus_recheck_days" type="number" min="1" value="{{ settings.focus_recheck_days }}">
+        </div>
+      </div>
+      <div class="items-foot">
+        <span class="sub">Запросы: req, briefReport, analytics</span>
+        <div class="spacer"></div>
+        <button class="btn" type="submit" formaction="/integrations/test-focus">Проверить ключ</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>Облачная 1С — стандартный интерфейс OData</h2>
+        <div class="spacer"></div>
+        <span class="badge {{ 'ok' if settings.onec_enabled and settings.onec_base_url else 'warn' }}">
+          {{ 'подключена' if settings.onec_enabled and settings.onec_base_url else 'заглушка' }}
+        </span>
+      </div>
+      <div class="card-body">
+        <div class="field">
+          <label class="check">
+            <input type="checkbox" name="onec_enabled" value="1" {{ 'checked' if settings.onec_enabled }}>
+            Обмениваться с 1С
+          </label>
+        </div>
+        <div class="field">
+          <label>Адрес базы</label>
+          <input name="onec_base_url" class="mono" value="{{ settings.onec_base_url }}"
+                 placeholder="https://1cfresh.com/a/erp/123456/odata/standard.odata">
+          <div class="hint">
+            Адрес приложения в 1С:Фреш с окончанием <span class="mono">/odata/standard.odata</span>
+          </div>
+        </div>
+        <div class="grid c2" style="gap:12px">
+          <div class="field">
+            <label>Служебный пользователь</label>
+            <input name="onec_username" value="{{ settings.onec_username }}">
+          </div>
+          <div class="field">
+            <label>Пароль</label>
+            <input name="onec_password" type="password" value="{{ settings.onec_password }}">
+          </div>
+        </div>
+        <div class="field">
+          <label>Конфигурация</label>
+          <select name="onec_preset">
+            {% for code, preset in presets.items() %}
+              <option value="{{ code }}" {{ 'selected' if settings.onec_preset == code }}>{{ preset.title }}</option>
+            {% endfor %}
+          </select>
+          <div class="hint">
+            Задаёт имена объектов по умолчанию. Если в вашей конфигурации они
+            другие — впишите вручную ниже.
+          </div>
+        </div>
+        <div class="grid c2" style="gap:12px">
+          <div class="field">
+            <label>Справочник контрагентов</label>
+            <input name="onec_partners_entity" class="mono" value="{{ settings.onec_partners_entity }}"
+                   placeholder="{{ settings.onec_entity('partners') }}">
+          </div>
+          <div class="field">
+            <label>Справочник номенклатуры</label>
+            <input name="onec_products_entity" class="mono" value="{{ settings.onec_products_entity }}"
+                   placeholder="{{ settings.onec_entity('products') }}">
+          </div>
+        </div>
+        <div class="field">
+          <label>Регистр остатков для сверки</label>
+          <input name="onec_stock_entity" class="mono" value="{{ settings.onec_stock_entity }}">
+        </div>
+        <div class="field">
+          <label class="check">
+            <input type="checkbox" name="onec_auto_push" value="1" {{ 'checked' if settings.onec_auto_push }}>
+            Ставить проверенных контрагентов в очередь автоматически
+          </label>
+        </div>
+      </div>
+      <div class="items-foot">
+        <span class="sub">Basic-авторизация, роль «УдалённыйДоступOData»</span>
+        <div class="spacer"></div>
+        <button class="btn" type="submit" formaction="/integrations/test-onec">Проверить подключение</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Каналы публикации</h2></div>
+      <div class="card-body">
+        <div class="field">
+          <label>Адрес сайта</label>
+          <input name="site_base_url" class="mono" value="{{ settings.site_base_url }}"
+                 placeholder="https://example.ru">
+          <div class="hint">Из него собираются ссылки на материалы в постах и RSS.</div>
+        </div>
+        <div class="field">
+          <label class="check">
+            <input type="checkbox" name="feed_enabled" value="1" {{ 'checked' if settings.feed_enabled }}>
+            Отдавать фид сайту
+          </label>
+        </div>
+
+        <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border)">
+          <div class="field">
+            <label class="check">
+              <input type="checkbox" name="telegram_enabled" value="1" {{ 'checked' if settings.telegram_enabled }}>
+              Telegram
+            </label>
+          </div>
+          <div class="grid c2" style="gap:12px">
+            <div class="field">
+              <label>Токен бота</label>
+              <input name="telegram_bot_token" class="mono" value="{{ settings.telegram_bot_token }}"
+                     placeholder="123456:AA...">
+            </div>
+            <div class="field">
+              <label>Канал или чат</label>
+              <input name="telegram_chat_id" class="mono" value="{{ settings.telegram_chat_id }}"
+                     placeholder="@mychannel">
+            </div>
+          </div>
+        </div>
+
+        <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border)">
+          <div class="field">
+            <label class="check">
+              <input type="checkbox" name="vk_enabled" value="1" {{ 'checked' if settings.vk_enabled }}>
+              ВКонтакте
+            </label>
+          </div>
+          <div class="grid c2" style="gap:12px">
+            <div class="field">
+              <label>Токен доступа сообщества</label>
+              <input name="vk_access_token" class="mono" value="{{ settings.vk_access_token }}">
+            </div>
+            <div class="field">
+              <label>ID сообщества</label>
+              <input name="vk_group_id" class="mono" value="{{ settings.vk_group_id }}"
+                     placeholder="123456789">
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <div class="card-head"><h2>Что куда уходит</h2></div>
+        <div class="card-body">
+          <table class="t">
+            <tbody>
+              <tr><td>Контрагенты</td><td class="r sub">CRM → 1С, после проверки KYC</td></tr>
+              <tr><td>Номенклатура</td><td class="r sub">CRM → 1С</td></tr>
+              <tr><td>Остатки</td><td class="r sub">1С → CRM, только сверка</td></tr>
+              <tr><td>Новости и статьи</td><td class="r sub">CRM → сайт, Telegram, ВК</td></tr>
+            </tbody>
+          </table>
+          <div class="sub" style="margin-top:12px">
+            Ведущая система по складу — CRM: поэкземплярный учёт и сборки
+            живут здесь. Документы движения товара в 1С автоматически
+            не создаются — их структура зависит от конфигурации, а ошибочно
+            проведённый документ испортил бы учёт. Сверка показывает
+            расхождения, проводит их бухгалтер.
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Как включить OData в 1С:Фреш</h2></div>
+        <div class="card-body sub">
+          <ol style="padding-left:18px; margin:0">
+            <li>В приложении 1С откройте <em>Администрирование → Синхронизация
+              данных → Настройки стандартного интерфейса OData</em>.</li>
+            <li>На вкладке «Авторизация» создайте служебного пользователя —
+              роль «УдалённыйДоступOData» назначится автоматически.</li>
+            <li>На вкладке «Состав» отметьте справочники контрагентов
+              и номенклатуры, а также регистр остатков.</li>
+            <li>Скопируйте адрес приложения и добавьте
+              <span class="mono">/odata/standard.odata</span>.</li>
+          </ol>
+        </div>
+      </div>
+
+      <button class="btn btn-primary" type="submit" style="width:100%">Сохранить настройки</button>
+
+      <div class="card" style="margin-top:16px">
+        <div class="card-body sub">
+          Пароли и токены хранятся в файле базы <span class="mono">data/crm.db</span>
+          в открытом виде — приложение локальное и рассчитано на один компьютер.
+          Держите доступ к папке ограниченным.
+        </div>
+      </div>
+    </div>
+  </div>
+</form>
+{% endblock %}

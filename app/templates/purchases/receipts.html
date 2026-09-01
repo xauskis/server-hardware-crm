@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_macros.html" import empty %}
+
+{% block actions %}
+  <a class="btn btn-primary" href="/purchases/receipts/new">Новое поступление</a>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  {% if rows %}
+    <div class="table-wrap">
+      <table class="t">
+        <thead><tr>
+          <th>Номер</th><th>Дата</th><th>Поставщик</th><th>Склад</th>
+          <th>Заказ</th><th class="c">Позиций</th><th class="r">Сумма</th><th>Документ</th>
+        </tr></thead>
+        <tbody>
+          {% for r in rows %}
+            <tr>
+              <td class="mono"><a href="/purchases/receipts/{{ r.id }}">{{ r.number }}</a></td>
+              <td class="nowrap sub">{{ r.date | rudate }}</td>
+              <td>{% if r.supplier %}<a href="/partners/{{ r.supplier_id }}">{{ r.supplier.name }}</a>{% else %}—{% endif %}</td>
+              <td class="sub">{{ r.warehouse.name }}</td>
+              <td class="mono">{% if r.order %}<a href="/purchases/{{ r.order_id }}">{{ r.order.number }}</a>{% else %}—{% endif %}</td>
+              <td class="c">{{ r.items | length }}</td>
+              <td class="r strong">{{ r.amount | money }}</td>
+              <td class="sub">{{ r.note or '—' }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot><tr><td colspan="6">Итого</td><td class="r">{{ total | money }}</td><td></td></tr></tfoot>
+      </table>
+    </div>
+  {% else %}
+    {{ empty('Поступлений пока не было', '↓') }}
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block actions %}
+  <a class="btn" href="/deals">Списком</a>
+  <a class="btn btn-primary" href="/deals/new">Новая сделка</a>
+{% endblock %}
+
+{% block content %}
+<div class="board">
+  {% for column in columns %}
+    <div class="board-col">
+      <div class="head">
+        <div class="t">
+          {{ column.label }}
+          <span class="badge">{{ column.deals | length }}</span>
+        </div>
+        <div class="s">{{ column.total | money0 }} ₽</div>
+      </div>
+      {% for deal in column.deals[:25] %}
+        <a class="board-card" href="/deals/{{ deal.id }}">
+          <div class="n">{{ deal.number }}</div>
+          <div class="p">{{ deal.partner.name }}</div>
+          {% if deal.title %}<div class="sub">{{ deal.title | truncate(46) }}</div>{% endif %}
+          <div class="a">
+            <strong>{{ deal.amount | money0 }} ₽</strong>
+            {% if deal.margin %}
+              <span class="sub">· {{ deal.margin_pct }}%</span>
+            {% endif %}
+          </div>
+        </a>
+      {% else %}
+        <div class="empty" style="padding: 20px 12px; font-size: 12px">пусто</div>
+      {% endfor %}
+      {% if column.deals | length > 25 %}
+        <div class="board-card sub">…ещё {{ column.deals | length - 25 }}</div>
+      {% endif %}
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% from "_macros.html" import empty %}
+
+{% block actions %}
+  <a class="btn" href="/stock/export">Выгрузить в Excel</a>
+  <a class="btn btn-primary" href="/catalog/new">Новая позиция</a>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <form class="filters auto" method="get" action="/catalog">
+    <div class="field grow">
+      <label>Поиск</label>
+      <input name="q" value="{{ search }}" placeholder="Название, артикул, part number, характеристики">
+    </div>
+    <div class="field">
+      <label>Категория</label>
+      <select name="category">
+        <option value="">Все</option>
+        {% for c in categories %}
+          <option value="{{ c.id }}" {{ 'selected' if c.id == category_id }}>{{ c.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label>Производитель</label>
+      <select name="manufacturer">
+        <option value="">Все</option>
+        {% for m in manufacturers %}
+          <option value="{{ m.id }}" {{ 'selected' if m.id == manufacturer_id }}>{{ m.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label>Архив</label>
+      <select name="archived">
+        <option value="">Скрыть</option>
+        <option value="1" {{ 'selected' if show_archived }}>Показать</option>
+      </select>
+    </div>
+    <button class="btn" type="submit">Найти</button>
+  </form>
+
+  {% if rows %}
+    <div class="table-wrap">
+      <table class="t">
+        <thead><tr>
+          <th>Артикул</th><th>Наименование</th><th>Категория</th><th>Part number</th>
+          <th>Учёт</th><th class="r">Остаток</th><th class="r">Резерв</th>
+          <th class="r">Себест.</th><th class="r">Цена</th>
+        </tr></thead>
+        <tbody>
+          {% for row in rows %}
+            {% set p = row.product %}
+            <tr {{ 'style=opacity:.55' if not p.is_active }}>
+              <td class="mono"><a href="/catalog/{{ p.id }}">{{ p.sku }}</a></td>
+              <td>
+                <a href="/catalog/{{ p.id }}">{{ p.display }}</a>
+                {% if p.specs %}<div class="sub">{{ p.specs | truncate(78) }}</div>{% endif %}
+              </td>
+              <td class="sub">{{ p.category.name if p.category else '—' }}</td>
+              <td class="mono sub">{{ p.part_number or '—' }}</td>
+              <td>
+                {% if p.track_serial %}<span class="badge info">S/N</span>
+                {% else %}<span class="badge">кол-во</span>{% endif %}
+              </td>
+              <td class="r strong">{{ row.on_hand }}
+                {%- if p.min_stock and (row.on_hand - row.reserved) < p.min_stock %}
+                  <span class="badge warn" title="Ниже минимума {{ p.min_stock }}">!</span>
+                {% endif %}
+              </td>
+              <td class="r {{ 'sub' if not row.reserved }}">{{ row.reserved or '—' }}</td>
+              <td class="r">{{ row.cost | money }}</td>
+              <td class="r strong">{{ p.sale_price | money }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {{ empty('Ничего не найдено. Заведите первую позицию — например, шасси Dell PowerEdge R740.', '☰') }}
+  {% endif %}
+</div>
+{% endblock %}

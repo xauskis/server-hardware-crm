@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% from "_macros.html" import empty %}
+
+{% block content %}
+<div class="card">
+  <form class="filters auto" method="get" action="/reports/dead-stock">
+    <div class="field">
+      <label>Лежит дольше</label>
+      <select name="days">
+        {% for option in [30, 60, 90, 180, 365] %}
+          <option value="{{ option }}" {{ 'selected' if days == option }}>{{ option }} дней</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button class="btn" type="submit">Показать</button>
+  </form>
+</div>
+
+<div class="grid c3">
+  <div class="card kpi">
+    <div class="label">Заморожено в неликвидах</div>
+    <div class="value">{{ total_value | money0 }} ₽</div>
+    <div class="hint">лежит дольше {{ days }} дней</div>
+  </div>
+  <div class="card kpi">
+    <div class="label">Позиций</div>
+    <div class="value">{{ rows | length }}</div>
+    <div class="hint">{{ rows | sum(attribute='qty') }} ед. на складе</div>
+  </div>
+  <div class="card kpi">
+    <div class="label">Самый старый остаток</div>
+    <div class="value">{{ rows[0].days_idle if rows else 0 }}</div>
+    <div class="hint">дней без движения</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>Что залежалось</h2></div>
+  {% if rows %}
+    <div class="table-wrap">
+      <table class="t">
+        <thead><tr>
+          <th>Позиция</th><th class="r">Кол-во</th><th class="r">Дней</th>
+          <th class="r">Сумма</th><th>Серийные номера</th><th></th>
+        </tr></thead>
+        <tbody>
+          {% for row in rows %}
+            <tr>
+              <td>
+                <a href="/catalog/{{ row.product.id }}">{{ row.product.display }}</a>
+                <div class="sub mono">{{ row.product.sku }}</div>
+              </td>
+              <td class="r strong">{{ row.qty }}</td>
+              <td class="r">
+                <span class="badge {{ 'danger' if row.days_idle > 180 else 'warn' }}">{{ row.days_idle }}</span>
+              </td>
+              <td class="r strong">{{ row.value | money }}</td>
+              <td class="sub mono">
+                {{ row.serials | join(', ') if row.serials else '—' }}
+              </td>
+              <td class="r">
+                <a class="btn btn-sm" href="/deals/new">В сделку</a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td>Итого</td>
+            <td class="r">{{ rows | sum(attribute='qty') }}</td>
+            <td></td>
+            <td class="r">{{ total_value | money }}</td>
+            <td colspan="2"></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  {% else %}
+    {{ empty('Залежавшихся остатков нет — склад оборачивается', '✓') }}
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="card-body sub">
+    Отсчёт для позиций с серийными номерами ведётся от даты поступления
+    конкретного экземпляра, для количественных — от последнего движения по
+    позиции. Себестоимость этих остатков — деньги, которые не работают:
+    сюда стоит смотреть перед новой закупкой.
+  </div>
+</div>
+{% endblock %}

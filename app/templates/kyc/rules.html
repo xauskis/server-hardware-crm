@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% from "_macros.html" import level_badge, empty %}
+
+{% block crumbs %}<div class="crumbs"><a href="/kyc">Проверка KYC</a></div>{% endblock %}
+
+{% block actions %}
+  <form method="post" action="/kyc/rules/restore" style="display:inline">
+    <button class="btn" type="submit">Восстановить стандартные</button>
+  </form>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-body sub">
+    Правило берёт значение из ответа Контур.Фокуса по пути и сравнивает его
+    с порогом. Путь пишется через точку: <span class="mono">UL.status.code</span>,
+    <span class="mono">briefReport.summary.redStatements</span>,
+    <span class="mono">analytics.q7022</span>. Хотя бы один сработавший
+    стоп-фактор переводит контрагента в «Отказано» и блокирует выгрузку в 1С.
+  </div>
+</div>
+
+<div class="grid side">
+  <div class="card">
+    <div class="card-head">
+      <h2>Правила</h2>
+      <div class="spacer"></div>
+      <span class="badge">{{ rules | selectattr('is_active') | list | length }} из {{ rules | length }} включено</span>
+    </div>
+    {% if rules %}
+      <div class="table-wrap">
+        <table class="t">
+          <thead><tr>
+            <th>Правило</th><th>Путь в ответе</th><th>Условие</th>
+            <th>Уровень</th><th class="c">Вкл.</th><th></th>
+          </tr></thead>
+          <tbody>
+            {% for rule in rules %}
+              <tr {{ 'style=opacity:.5' if not rule.is_active }}>
+                <td>
+                  <strong>{{ rule.title }}</strong>
+                  {% if rule.hint %}<div class="sub">{{ rule.hint }}</div>{% endif %}
+                </td>
+                <td class="mono sub">{{ rule.code }}</td>
+                <td class="sub nowrap">
+                  {{ {'truthy':'есть значение','falsy':'нет значения','exists':'поле присутствует',
+                      'eq':'равно','ne':'не равно','in':'входит в список',
+                      'gt':'больше','lt':'меньше'}.get(rule.condition, rule.condition) }}
+                  {% if rule.threshold %}<span class="mono">{{ rule.threshold }}</span>{% endif %}
+                </td>
+                <td>{{ level_badge(rule.level) }}</td>
+                <td class="c">
+                  <form method="post" action="/kyc/rules/{{ rule.id }}/toggle">
+                    <button class="btn btn-sm" type="submit">{{ '✓' if rule.is_active else '—' }}</button>
+                  </form>
+                </td>
+                <td class="r nowrap">
+                  <button class="btn btn-sm" type="button"
+                          onclick="editRule({{ rule.id }}, {{ rule.code | tojson }}, {{ rule.title | tojson }}, {{ rule.level | tojson }}, {{ rule.condition | tojson }}, {{ rule.threshold | tojson }}, {{ rule.hint | tojson }}, {{ rule.sort_order }}, {{ 'true' if rule.is_active else 'false' }})">
+                    Правка
+                  </button>
+                  <form method="post" action="/kyc/rules/{{ rule.id }}/delete" style="display:inline"
+                        data-confirm="Удалить правило «{{ rule.title }}»?">
+                    <button class="btn btn-sm btn-danger" type="submit">×</button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      {{ empty('Правил нет. Нажмите «Восстановить стандартные».', '⛨') }}
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2 id="form-title">Новое правило</h2></div>
+    <form method="post" action="/kyc/rules" class="card-body" id="rule-form">
+      <input type="hidden" name="id" id="rule-id" value="">
+      <div class="field">
+        <label>Путь в ответе *</label>
+        <input name="code" id="rule-code" class="mono" required
+               placeholder="analytics.q7022">
+      </div>
+      <div class="field">
+        <label>Название *</label>
+        <input name="title" id="rule-title" required
+               placeholder="Среднесписочная численность ниже порога">
+      </div>
+      <div class="grid c2" style="gap:12px">
+        <div class="field">
+          <label>Условие</label>
+          <select name="condition" id="rule-condition">
+            <option value="truthy">есть значение</option>
+            <option value="falsy">нет значения</option>
+            <option value="exists">поле присутствует</option>
+            <option value="eq">равно</option>
+            <option value="ne">не равно</option>
+            <option value="in">входит в список</option>
+            <option value="gt">больше</option>
+            <option value="lt">меньше</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Значение</label>
+          <input name="threshold" id="rule-threshold" class="mono" placeholder="001 или 2 или D,E">
+        </div>
+      </div>
+      <div class="grid c2" style="gap:12px">
+        <div class="field">
+          <label>Уровень</label>
+          <select name="level" id="rule-level">
+            {% for code, label in RULE_LEVELS.items() %}
+              <option value="{{ code }}">{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label>Порядок</label>
+          <input name="sort_order" id="rule-sort" type="number" value="100">
+        </div>
+      </div>
+      <div class="field">
+        <label>Пояснение</label>
+        <textarea name="hint" id="rule-hint" style="min-height:60px"></textarea>
+      </div>
+      <div class="field">
+        <label class="check">
+          <input type="checkbox" name="is_active" id="rule-active" value="1" checked> Правило включено
+        </label>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" type="submit">Сохранить</button>
+        <button class="btn" type="button" onclick="resetRule()">Очистить</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+function editRule(id, code, title, level, condition, threshold, hint, sort, active) {
+  document.getElementById('form-title').textContent = 'Правка правила';
+  document.getElementById('rule-id').value = id;
+  document.getElementById('rule-code').value = code;
+  document.getElementById('rule-title').value = title;
+  document.getElementById('rule-level').value = level;
+  document.getElementById('rule-condition').value = condition;
+  document.getElementById('rule-threshold').value = threshold;
+  document.getElementById('rule-hint').value = hint;
+  document.getElementById('rule-sort').value = sort;
+  document.getElementById('rule-active').checked = active;
+  document.getElementById('rule-form').scrollIntoView({behavior: 'smooth', block: 'center'});
+}
+function resetRule() {
+  document.getElementById('form-title').textContent = 'Новое правило';
+  document.getElementById('rule-form').reset();
+  document.getElementById('rule-id').value = '';
+}
+</script>
+{% endblock %}

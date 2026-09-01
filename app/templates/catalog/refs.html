@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% from "_macros.html" import empty %}
+
+{% block content %}
+<div class="grid c3">
+
+  <div class="card">
+    <div class="card-head"><h2>Категории</h2></div>
+    <div class="table-wrap">
+      <table class="t">
+        <thead><tr><th>Название</th><th class="c">Сборка</th><th class="c">S/N</th></tr></thead>
+        <tbody>
+          {% for c in categories %}
+            <tr>
+              <td>{{ c.name }}</td>
+              <td class="c">{{ '✓' if c.is_assemblable else '—' }}</td>
+              <td class="c">{{ '✓' if c.serial_by_default else '—' }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="3" class="sub" style="text-align:center">Пока пусто</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <form method="post" action="/catalog/refs/category" class="card-body" style="border-top:1px solid var(--border)">
+      <div class="field"><label>Новая категория</label>
+        <input name="name" placeholder="Серверы / Процессоры / Память" required></div>
+      <div class="field">
+        <label class="check"><input type="checkbox" name="is_assemblable" value="1"> Из этой категории собирают серверы</label>
+      </div>
+      <div class="field">
+        <label class="check"><input type="checkbox" name="serial_by_default" value="1" checked> По умолчанию учёт по S/N</label>
+      </div>
+      <button class="btn btn-primary" type="submit">Добавить</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>Производители</h2></div>
+    <div class="table-wrap">
+      <table class="t">
+        <thead><tr><th>Название</th><th>Примечание</th></tr></thead>
+        <tbody>
+          {% for m in manufacturers %}
+            <tr><td>{{ m.name }}</td><td class="sub">{{ m.note or '—' }}</td></tr>
+          {% else %}
+            <tr><td colspan="2" class="sub" style="text-align:center">Пока пусто</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <form method="post" action="/catalog/refs/manufacturer" class="card-body" style="border-top:1px solid var(--border)">
+      <div class="field"><label>Новый производитель</label>
+        <input name="name" placeholder="Dell / HPE / Supermicro / Lenovo" required></div>
+      <div class="field"><label>Примечание</label><input name="note"></div>
+      <button class="btn btn-primary" type="submit">Добавить</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>Склады</h2></div>
+    <div class="table-wrap">
+      <table class="t">
+        <thead><tr><th>Код</th><th>Название</th><th class="c">Активен</th></tr></thead>
+        <tbody>
+          {% for w in all_warehouses %}
+            <tr>
+              <td class="mono">{{ w.code }}</td>
+              <td>{{ w.name }}<div class="sub">{{ w.address or '' }}</div></td>
+              <td class="c">{{ '✓' if w.is_active else '—' }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="3" class="sub" style="text-align:center">Пока пусто</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <form method="post" action="/catalog/refs/warehouse" class="card-body" style="border-top:1px solid var(--border)">
+      <div class="grid c2" style="gap:12px">
+        <div class="field"><label>Код</label><input name="code" placeholder="ОСН" required></div>
+        <div class="field"><label>Название</label><input name="name" placeholder="Основной склад" required></div>
+      </div>
+      <div class="field"><label>Адрес</label><input name="address"></div>
+      <div class="field">
+        <label class="check"><input type="checkbox" name="is_active" value="1" checked> Активен</label>
+      </div>
+      <button class="btn btn-primary" type="submit">Добавить</button>
+    </form>
+  </div>
+
+</div>
+
+<div class="card">
+  <div class="card-body sub">
+    Категория с галочкой «Из этой категории собирают серверы» ограничивает список
+    изделий в документе сборки — чтобы случайно не «собрать» планку памяти.
+    Склады с отключённой галочкой не предлагаются в новых операциях, но остатки
+    по ним сохраняются.
+  </div>
+</div>
+{% endblock %}

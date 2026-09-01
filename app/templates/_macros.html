@@ -1,0 +1,109 @@
+{# Переиспользуемые кусочки разметки #}
+
+{% macro stage_badge(stage) %}
+  {%- set cls = {'new':'', 'qualified':'info', 'proposal':'info', 'invoiced':'accent',
+                 'shipped':'warn', 'won':'ok', 'lost':'danger'}.get(stage, '') -%}
+  <span class="badge {{ cls }}">{{ DEAL_STAGES.get(stage, stage) }}</span>
+{% endmacro %}
+
+{% macro unit_badge(status) %}
+  {%- set cls = {'in_stock':'ok', 'reserved':'warn', 'in_assembly':'info',
+                 'sold':'', 'written_off':'danger'}.get(status, '') -%}
+  <span class="badge {{ cls }}">{{ UNIT_STATUSES.get(status, status) }}</span>
+{% endmacro %}
+
+{% macro condition_badge(condition) %}
+  {%- set cls = {'new':'ok', 'refurb':'info', 'used':'warn', 'defective':'danger'}.get(condition, '') -%}
+  <span class="badge {{ cls }}">{{ CONDITIONS.get(condition, condition) }}</span>
+{% endmacro %}
+
+{% macro po_badge(status) %}
+  {%- set cls = {'draft':'', 'sent':'accent', 'partial':'warn',
+                 'received':'ok', 'cancelled':'danger'}.get(status, '') -%}
+  <span class="badge {{ cls }}">{{ PO_STATUSES.get(status, status) }}</span>
+{% endmacro %}
+
+{% macro asm_badge(status) %}
+  {%- set cls = {'draft':'', 'assembled':'ok', 'disassembled':'danger'}.get(status, '') -%}
+  <span class="badge {{ cls }}">{{ ASSEMBLY_STATUSES.get(status, status) }}</span>
+{% endmacro %}
+
+{% macro move_badge(move_type) %}
+  {%- set cls = {'in':'ok', 'out':'danger', 'transfer':'info',
+                 'adjust':'warn', 'assembly_consume':'info',
+                 'assembly_produce':'accent'}.get(move_type, '') -%}
+  <span class="badge {{ cls }}">{{ MOVE_TYPES.get(move_type, move_type) }}</span>
+{% endmacro %}
+
+{% macro kyc_badge(status) %}
+  {%- set cls = {'not_checked':'', 'passed':'ok', 'warning':'warn',
+                 'rejected':'danger', 'error':'danger'}.get(status, '') -%}
+  <span class="badge {{ cls }}">{{ KYC_STATUSES.get(status, status) }}</span>
+{% endmacro %}
+
+{% macro risk_badge(risk) %}
+  {%- if risk -%}
+    {%- set cls = {'low':'ok', 'medium':'warn', 'high':'danger'}.get(risk, '') -%}
+    <span class="badge {{ cls }}">Риск: {{ RISK_LEVELS.get(risk, risk) }}</span>
+  {%- endif -%}
+{% endmacro %}
+
+{% macro level_badge(level) %}
+  {%- set cls = {'info':'info', 'warning':'warn', 'critical':'danger'}.get(level, '') -%}
+  <span class="badge {{ cls }}">{{ RULE_LEVELS.get(level, level) }}</span>
+{% endmacro %}
+
+{% macro sync_badge(status) %}
+  {%- set cls = {'pending':'warn', 'sent':'ok', 'error':'danger', 'skipped':''}.get(status, '') -%}
+  <span class="badge {{ cls }}">{{ SYNC_STATUSES.get(status, status) }}</span>
+{% endmacro %}
+
+{% macro pub_badge(status) %}
+  {%- set cls = {'draft':'', 'scheduled':'info', 'published':'ok', 'archived':'warn'}.get(status, '') -%}
+  <span class="badge {{ cls }}">{{ PUBLICATION_STATUSES.get(status, status) }}</span>
+{% endmacro %}
+
+{% macro channel_badge(delivery) %}
+  {%- set cls = {'pending':'warn', 'sent':'ok', 'error':'danger', 'disabled':''}.get(delivery.status, '') -%}
+  <span class="badge {{ cls }}" title="{{ delivery.error }}">
+    {{ CHANNELS.get(delivery.channel, delivery.channel) }}: {{ CHANNEL_STATUSES.get(delivery.status) }}
+  </span>
+{% endmacro %}
+
+{% macro stub_note(text) %}
+  <div class="flash warn-flash">
+    <span class="ico">⚙</span>
+    <div>{{ text }}</div>
+  </div>
+{% endmacro %}
+
+{% macro empty(text, icon='—') %}
+  <div class="empty"><div class="big">{{ icon }}</div>{{ text }}</div>
+{% endmacro %}
+
+{# Список номенклатуры для автодополнения: ключ ищется и по артикулу, и по названию #}
+{% macro product_datalist(products, id='product-list') %}
+  <datalist id="{{ id }}">
+    {% for p in products %}
+      <option value="{{ p.sku }} · {{ p.display }}"></option>
+    {% endfor %}
+  </datalist>
+  <script>
+    window.PRODUCTS = (window.PRODUCTS || []).concat([
+      {% for p in products %}
+      {key: {{ (p.sku ~ ' · ' ~ p.display) | tojson }}, id: {{ p.id }},
+       price: {{ p.sale_price | string | tojson }}, unit: {{ p.unit | tojson }},
+       serial: {{ 'true' if p.track_serial else 'false' }}}{{ "," if not loop.last }}
+      {% endfor %}
+    ]);
+  </script>
+{% endmacro %}
+
+{% macro product_key(product) %}{{ product.sku }} · {{ product.display }}{% endmacro %}
+
+{% macro margin_cell(value, pct) %}
+  <td class="r strong" style="color: {{ 'var(--ok)' if value > 0 else ('var(--danger)' if value < 0 else 'inherit') }}">
+    {{ value | money }}
+    <div class="sub">{{ pct }}%</div>
+  </td>
+{% endmacro %}

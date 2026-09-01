@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% from "_macros.html" import stage_badge, empty %}
+
+{% block actions %}
+  <a class="btn" href="/reports?from={{ date_from | isodate }}&to={{ date_to | isodate }}">Сводка</a>
+  <a class="btn btn-primary" href="/reports/export?from={{ date_from | isodate }}&to={{ date_to | isodate }}">Excel</a>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <form class="filters" method="get" action="/reports/margin">
+    <div class="field"><label>С даты</label><input type="date" name="from" value="{{ date_from | isodate }}"></div>
+    <div class="field"><label>По дату</label><input type="date" name="to" value="{{ date_to | isodate }}"></div>
+    <button class="btn" type="submit">Пересчитать</button>
+  </form>
+</div>
+
+<div class="grid c3">
+  <div class="card kpi">
+    <div class="label">Выручка</div>
+    <div class="value">{{ summary.revenue | money0 }} ₽</div>
+    <div class="hint">по {{ summary.deals }} сделкам</div>
+  </div>
+  <div class="card kpi">
+    <div class="label">Себестоимость</div>
+    <div class="value">{{ summary.cost | money0 }} ₽</div>
+    <div class="hint">списано со склада</div>
+  </div>
+  <div class="card kpi">
+    <div class="label">Маржа</div>
+    <div class="value {{ 'pos' if summary.margin > 0 else ('neg' if summary.margin < 0) }}">{{ summary.margin | money0 }} ₽</div>
+    <div class="hint">{{ summary.margin_pct }}% от выручки</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>Сделки от самой прибыльной</h2></div>
+  {% if deals %}
+    <div class="table-wrap">
+      <table class="t">
+        <thead><tr>
+          <th>Номер</th><th>Дата</th><th>Клиент</th><th>Тема</th><th>Стадия</th>
+          <th class="c">Поз.</th><th class="r">Сумма</th>
+          <th class="r">Себестоимость</th><th class="r">Маржа</th><th class="r">%</th>
+        </tr></thead>
+        <tbody>
+          {% for deal in deals %}
+            <tr>
+              <td class="mono"><a href="/deals/{{ deal.id }}">{{ deal.number }}</a></td>
+              <td class="nowrap sub">{{ (deal.shipped_at or deal.closed_at) | rudate }}</td>
+              <td><a href="/partners/{{ deal.partner_id }}">{{ deal.partner.name }}</a></td>
+              <td class="sub">{{ deal.title | truncate(40) if deal.title else '—' }}</td>
+              <td>{{ stage_badge(deal.stage) }}</td>
+              <td class="c sub">{{ deal.items | length }}</td>
+              <td class="r strong">{{ deal.amount | money }}</td>
+              <td class="r sub">{{ deal.cost_amount | money }}</td>
+              <td class="r strong" style="color: {{ 'var(--ok)' if deal.margin > 0 else 'var(--danger)' }}">
+                {{ deal.margin | money }}
+              </td>
+              <td class="r">
+                <div class="split">
+                  <div class="progress">
+                    <i style="width: {{ deal.margin_pct if deal.margin_pct > 0 else 0 }}%;
+                              background: {{ 'var(--ok)' if deal.margin > 0 else 'var(--danger)' }}"></i>
+                  </div>
+                  <span class="sub nowrap">{{ deal.margin_pct }}%</span>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="6">Итого</td>
+            <td class="r">{{ summary.revenue | money }}</td>
+            <td class="r">{{ summary.cost | money }}</td>
+            <td class="r">{{ summary.margin | money }}</td>
+            <td class="r">{{ summary.margin_pct }}%</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  {% else %}
+    {{ empty('За выбранный период закрытых сделок нет', '◕') }}
+  {% endif %}
+</div>
+{% endblock %}

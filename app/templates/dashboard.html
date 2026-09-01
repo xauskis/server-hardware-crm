@@ -1,0 +1,224 @@
+{% extends "base.html" %}
+{% from "_macros.html" import stage_badge, move_badge, asm_badge, po_badge, empty %}
+
+{% block actions %}
+  <a class="btn" href="/stock/receive">Приход</a>
+  <a class="btn" href="/assembly/new">Собрать сервер</a>
+  <a class="btn btn-primary" href="/deals/new">Новая сделка</a>
+{% endblock %}
+
+{% block content %}
+<div class="grid c4">
+  <div class="card kpi">
+    <div class="label">Склад по себестоимости</div>
+    <div class="value">{{ valuation | money0 }} ₽</div>
+    <div class="hint">{{ positions | num }} ед. на остатке</div>
+  </div>
+  <div class="card kpi">
+    <div class="label">Выручка за месяц</div>
+    <div class="value">{{ month.revenue | money0 }} ₽</div>
+    <div class="hint">сделок: {{ month.deals }}{% if month.deals %}, средний чек {{ month.avg_check | money0 }} ₽{% endif %}</div>
+  </div>
+  <div class="card kpi">
+    <div class="label">Маржа за месяц</div>
+    <div class="value {{ 'pos' if month.margin > 0 else ('neg' if month.margin < 0) }}">{{ month.margin | money0 }} ₽</div>
+    <div class="hint">рентабельность {{ month.margin_pct }}%</div>
+  </div>
+  <div class="card kpi">
+    <div class="label">В работе</div>
+    <div class="value">{{ pipeline | money0 }} ₽</div>
+    <div class="hint">открытых сделок: {{ open_deals_count }}</div>
+  </div>
+</div>
+
+<div class="grid side">
+  <div>
+    <div class="card">
+      <div class="card-head">
+        <h2>Продажи по месяцам</h2>
+        <div class="spacer"></div>
+        <a class="btn btn-sm" href="/reports">Все отчёты</a>
+      </div>
+      <div class="card-body">
+        {% set peak = chart | map(attribute=1) | max %}
+        <div class="chart">
+          {% for label, revenue, margin in chart %}
+            <div class="col">
+              <div class="bars">
+                <div class="bar" style="height: {{ ((revenue / peak * 100) | float | round(1)) if peak else 0 }}%"
+                     title="Выручка: {{ revenue | money }} ₽"></div>
+                <div class="bar m" style="height: {{ ((margin / peak * 100) | float | round(1)) if peak and margin > 0 else 0 }}%"
+                     title="Маржа: {{ margin | money }} ₽"></div>
+              </div>
+              <div class="lbl">{{ label }}</div>
+            </div>
+          {% endfor %}
+        </div>
+        <div class="legend">
+          <span><i style="background: var(--accent)"></i>Выручка</span>
+          <span><i style="background: var(--ok)"></i>Маржа</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>Открытые сделки</h2>
+        <div class="spacer"></div>
+        <a class="btn btn-sm" href="/deals?stage=open">Все</a>
+      </div>
+      {% if open_deals %}
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr>
+              <th>Номер</th><th>Клиент</th><th>Стадия</th>
+              <th class="r">Сумма</th><th class="r">Маржа</th>
+            </tr></thead>
+            <tbody>
+              {% for deal in open_deals %}
+                <tr>
+                  <td class="mono"><a href="/deals/{{ deal.id }}">{{ deal.number }}</a></td>
+                  <td>{{ deal.partner.name }}<div class="sub">{{ deal.title or '—' }}</div></td>
+                  <td>{{ stage_badge(deal.stage) }}</td>
+                  <td class="r strong">{{ deal.amount | money }}</td>
+                  <td class="r">{{ deal.margin | money }}<div class="sub">{{ deal.margin_pct }}%</div></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}{{ empty('Открытых сделок нет', '◈') }}{% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>Последние движения</h2>
+        <div class="spacer"></div>
+        <a class="btn btn-sm" href="/stock/moves">Журнал</a>
+      </div>
+      {% if recent_moves %}
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr>
+              <th>Дата</th><th>Операция</th><th>Позиция</th><th>S/N</th><th class="r">Кол-во</th>
+            </tr></thead>
+            <tbody>
+              {% for move in recent_moves %}
+                <tr>
+                  <td class="nowrap sub">{{ move.doc_date | rudate }}</td>
+                  <td>{{ move_badge(move.move_type) }}</td>
+                  <td><a href="/catalog/{{ move.product_id }}">{{ move.product.name }}</a>
+                      <div class="sub">{{ move.comment }}</div></td>
+                  <td class="mono">
+                    {% if move.serial_unit %}
+                      <a href="/stock/units/{{ move.serial_unit_id }}">{{ move.serial_unit.serial_number }}</a>
+                    {% else %}—{% endif %}
+                  </td>
+                  <td class="r">{{ move.qty }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}{{ empty('Движений пока не было', '⇄') }}{% endif %}
+    </div>
+  </div>
+
+  <div>
+    <div class="card">
+      <div class="card-head"><h2>Воронка</h2></div>
+      <div class="card-body">
+        {% set funnel_max = funnel | map(attribute=2) | max %}
+        {% for code, label, count, total in funnel %}
+          {% if count %}
+            <div style="margin-bottom: 10px">
+              <div class="split" style="font-size: 12.5px; margin-bottom: 3px">
+                <a href="/deals?stage={{ code }}">{{ label }}</a>
+                <div class="spacer" style="flex:1"></div>
+                <span class="sub">{{ count }} · {{ total | money0 }} ₽</span>
+              </div>
+              <div class="progress"><i style="width: {{ ((count / funnel_max * 100) | round(1)) if funnel_max else 0 }}%"></i></div>
+            </div>
+          {% endif %}
+        {% endfor %}
+        <a class="btn btn-sm" href="/deals/board" style="margin-top: 4px">Открыть канбан</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>Пора закупать</h2>
+        <div class="spacer"></div>
+        <span class="badge {{ 'warn' if low_stock }}">{{ low_stock | length }}</span>
+      </div>
+      {% if low_stock %}
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>Позиция</th><th class="r">Свободно</th><th class="r">Мин.</th></tr></thead>
+            <tbody>
+              {% for row in low_stock %}
+                <tr>
+                  <td><a href="/catalog/{{ row.product.id }}">{{ row.product.name }}</a></td>
+                  <td class="r {{ 'err-text' if row.available <= 0 }}">{{ row.available }}</td>
+                  <td class="r sub">{{ row.product.min_stock }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}{{ empty('Всё в норме', '✓') }}{% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>Ждём от поставщиков</h2>
+        <div class="spacer"></div>
+        <a class="btn btn-sm" href="/purchases?status=open">Все</a>
+      </div>
+      {% if pending_orders %}
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>Заказ</th><th>Ожидаем</th><th class="r">Сумма</th></tr></thead>
+            <tbody>
+              {% for order in pending_orders %}
+                <tr>
+                  <td class="mono"><a href="/purchases/{{ order.id }}">{{ order.number }}</a>
+                      <div class="sub">{{ order.supplier.name }}</div></td>
+                  <td class="nowrap">{{ order.expected_date | rudate }}<div>{{ po_badge(order.status) }}</div></td>
+                  <td class="r">{{ order.amount | money0 }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}{{ empty('Нет заказов в пути', '↓') }}{% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>Сборки</h2>
+        <div class="spacer"></div>
+        <a class="btn btn-sm" href="/assembly">Все</a>
+      </div>
+      {% if recent_assemblies %}
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>Номер</th><th>Сервер</th><th class="r">Себест.</th></tr></thead>
+            <tbody>
+              {% for item in recent_assemblies %}
+                <tr>
+                  <td class="mono"><a href="/assembly/{{ item.id }}">{{ item.number }}</a>
+                      <div>{{ asm_badge(item.status) }}</div></td>
+                  <td>{{ item.result_product.name }}
+                      <div class="sub mono">{{ item.result_serial or '—' }}</div></td>
+                  <td class="r">{{ item.total_cost | money0 }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}{{ empty('Сборок пока нет', '⚙') }}{% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

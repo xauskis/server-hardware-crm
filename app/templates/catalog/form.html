@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+
+{% block content %}
+<form method="post" action="{{ ('/catalog/' ~ product.id ~ '/edit') if product else '/catalog/new' }}">
+  <div class="grid side">
+    <div class="card">
+      <div class="card-head"><h2>Карточка номенклатуры</h2></div>
+      <div class="card-body">
+        <div class="field">
+          <label>Наименование *</label>
+          <input name="name" value="{{ product.name if product }}" required autofocus
+                 placeholder="Сервер Dell PowerEdge R740 8SFF">
+        </div>
+
+        <div class="grid c2" style="gap: 12px">
+          <div class="field">
+            <label>Артикул (SKU)</label>
+            <input name="sku" value="{{ product.sku if product }}" class="mono"
+                   placeholder="Оставьте пустым — подставим part number">
+          </div>
+          <div class="field">
+            <label>Part number производителя</label>
+            <input name="part_number" value="{{ product.part_number if product }}" class="mono"
+                   placeholder="210-AKZR">
+          </div>
+        </div>
+
+        <div class="grid c3" style="gap: 12px">
+          <div class="field">
+            <label>Категория</label>
+            <select name="category_id">
+              <option value="">—</option>
+              {% for c in categories %}
+                <option value="{{ c.id }}" {{ 'selected' if product and product.category_id == c.id }}>{{ c.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label>Производитель</label>
+            <select name="manufacturer_id">
+              <option value="">—</option>
+              {% for m in manufacturers %}
+                <option value="{{ m.id }}" {{ 'selected' if product and product.manufacturer_id == m.id }}>{{ m.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label>Форм-фактор</label>
+            <select name="form_factor">
+              <option value="">—</option>
+              {% for f in FORM_FACTORS %}
+                <option value="{{ f }}" {{ 'selected' if product and product.form_factor == f }}>{{ f }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Характеристики</label>
+          <textarea name="specs" placeholder="2× Xeon Gold 6248R, 256 ГБ DDR4-2933 ECC, PERC H730P, 2× БП 750 Вт">{{ product.specs if product }}</textarea>
+          <div class="hint">Текст ищется в общем поиске — пишите то, о чём спрашивают клиенты.</div>
+        </div>
+
+        <div class="field">
+          <label>Примечание</label>
+          <textarea name="note" style="min-height:56px">{{ product.note if product }}</textarea>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <div class="card-head"><h2>Учёт</h2></div>
+        <div class="card-body">
+          <div class="field">
+            <label class="check">
+              <input type="checkbox" name="track_serial" value="1"
+                     {{ 'checked' if (product.track_serial if product else true) }}>
+              Учитывать по серийным номерам
+            </label>
+            <div class="hint">
+              Для серверов, процессоров и дисков — обязательно: каждая единица получает
+              собственный S/N, состояние и гарантию. Для крепежа и патч-кордов проще
+              количественный учёт.
+            </div>
+          </div>
+
+          <div class="grid c2" style="gap: 12px">
+            <div class="field">
+              <label>Единица</label>
+              <input name="unit" value="{{ product.unit if product else 'шт' }}">
+            </div>
+            <div class="field">
+              <label>Мин. остаток</label>
+              <input name="min_stock" type="number" min="0" value="{{ product.min_stock if product else 0 }}">
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Цена продажи, ₽</label>
+            <input name="sale_price" value="{{ product.sale_price if product else '0.00' }}">
+            <div class="hint">Подставляется в новые сделки как цена по умолчанию.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-primary" type="submit">
+          {{ 'Сохранить' if product else 'Создать позицию' }}
+        </button>
+        <a class="btn" href="{{ ('/catalog/' ~ product.id) if product else '/catalog' }}">Отмена</a>
+      </div>
+    </div>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+
+{% block content %}
+<form method="post" action="{{ ('/partners/' ~ partner.id ~ '/edit') if partner else '/partners/new' }}">
+  <div class="grid c2">
+    <div class="card">
+      <div class="card-head"><h2>Основное</h2></div>
+      <div class="card-body">
+        <div class="field">
+          <label>Название *</label>
+          <input name="name" value="{{ partner.name if partner }}" required autofocus
+                 placeholder="ООО «Дата-Центр»">
+        </div>
+        <div class="field">
+          <label>Полное наименование</label>
+          <input name="full_name" value="{{ partner.full_name if partner }}">
+        </div>
+        <div class="field">
+          <label>Роль</label>
+          <select name="kind">
+            {% for code, label in PARTNER_KINDS.items() %}
+              <option value="{{ code }}" {{ 'selected' if partner and partner.kind == code }}>{{ label }}</option>
+            {% endfor %}
+          </select>
+          <div class="hint">Поставщики предлагаются в заказах закупки, клиенты — в сделках.</div>
+        </div>
+
+        <div class="grid c3" style="gap:12px">
+          <div class="field"><label>ИНН</label><input name="inn" value="{{ partner.inn if partner }}" class="mono"></div>
+          <div class="field"><label>КПП</label><input name="kpp" value="{{ partner.kpp if partner }}" class="mono"></div>
+          <div class="field"><label>ОГРН</label><input name="ogrn" value="{{ partner.ogrn if partner }}" class="mono"></div>
+        </div>
+
+        <div class="field">
+          <label>Юридический адрес</label>
+          <input name="legal_address" value="{{ partner.legal_address if partner }}">
+        </div>
+        <div class="field">
+          <label>Адрес доставки</label>
+          <input name="actual_address" value="{{ partner.actual_address if partner }}">
+        </div>
+
+        <div class="grid c3" style="gap:12px">
+          <div class="field"><label>Телефон</label><input name="phone" value="{{ partner.phone if partner }}"></div>
+          <div class="field"><label>E-mail</label><input name="email" value="{{ partner.email if partner }}"></div>
+          <div class="field"><label>Сайт</label><input name="site" value="{{ partner.site if partner }}"></div>
+        </div>
+
+        <div class="field">
+          <label>Заметки</label>
+          <textarea name="note">{{ partner.note if partner }}</textarea>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <div class="card-head"><h2>Банковские реквизиты</h2></div>
+        <div class="card-body">
+          <div class="field"><label>Банк</label><input name="bank_name" value="{{ partner.bank_name if partner }}"></div>
+          <div class="grid c2" style="gap:12px">
+            <div class="field"><label>БИК</label><input name="bank_bik" value="{{ partner.bank_bik if partner }}" class="mono"></div>
+            <div class="field"><label>Корр. счёт</label><input name="corr_account" value="{{ partner.corr_account if partner }}" class="mono"></div>
+          </div>
+          <div class="field"><label>Расчётный счёт</label>
+            <input name="bank_account" value="{{ partner.bank_account if partner }}" class="mono"></div>
+          <div class="hint">Реквизиты подставляются в счета и УПД.</div>
+        </div>
+      </div>
+
+      {% if partner %}
+        <div class="card">
+          <div class="card-body">
+            <label class="check">
+              <input type="checkbox" name="is_active" value="1" {{ 'checked' if partner.is_active }}>
+              Активен
+            </label>
+          </div>
+        </div>
+      {% endif %}
+
+      <div class="btn-row">
+        <button class="btn btn-primary" type="submit">
+          {{ 'Сохранить' if partner else 'Создать контрагента' }}
+        </button>
+        <a class="btn" href="{{ ('/partners/' ~ partner.id) if partner else '/partners' }}">Отмена</a>
+      </div>
+    </div>
+  </div>
+</form>
+{% endblock %}

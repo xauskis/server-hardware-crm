@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "_macros.html" import empty %}
+
+{% block crumbs %}<div class="crumbs"><a href="/marketing">Маркетинг</a></div>{% endblock %}
+
+{% block actions %}
+  <a class="btn btn-primary" href="/marketing/new?kind=news">Написать с нуля</a>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-body sub">
+    Система смотрит, что происходило на складе за две недели — поступления,
+    собранные серверы, новые позиции — и предлагает темы. Ничего не публикуется
+    само: заготовка попадает в черновики, текст и решение остаются за вами.
+    Уже использованные события повторно не предлагаются.
+  </div>
+</div>
+
+{% if items %}
+  <div class="grid c2">
+    {% for item in items %}
+      <div class="card">
+        <div class="card-head">
+          <h2>{{ item.title }}</h2>
+        </div>
+        <div class="card-body">
+          <div class="sub" style="margin-bottom:10px">{{ item.reason }}</div>
+          <div class="suggestion-body">{{ item.body }}</div>
+        </div>
+        <form method="post" action="/marketing/suggestions/create" class="items-foot">
+          <input type="hidden" name="key" value="{{ item.key }}">
+          <input type="hidden" name="title" value="{{ item.title }}">
+          <input type="hidden" name="body" value="{{ item.body }}">
+          <span class="sub">Создаст черновик новости</span>
+          <div class="spacer"></div>
+          <button class="btn btn-primary" type="submit">Взять в работу</button>
+        </form>
+      </div>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="card">
+    {{ empty('Новых поводов нет — за последние две недели ничего примечательного
+              на складе не происходило, либо по всем событиям черновики уже созданы.', '✎') }}
+  </div>
+{% endif %}
+{% endblock %}

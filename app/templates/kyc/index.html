@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% from "_macros.html" import kyc_badge, risk_badge, stub_note, empty %}
+
+{% block actions %}
+  <a class="btn" href="/kyc/rules">Правила проверки</a>
+  {% if stale_count %}
+    <form method="post" action="/kyc/check-all" style="display:inline"
+          data-confirm="Проверить контрагентов, у которых проверка устарела или не проводилась? Это {{ stale_count }} запрос(ов) к сервису.">
+      <button class="btn btn-primary" type="submit">Проверить устаревшие ({{ stale_count }})</button>
+    </form>
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+{% if using_stub %}
+  {{ stub_note('Ключ Контур.Фокуса не задан — проверки идут на заглушке: данные
+                правдоподобные, но вымышленные. Введите ключ в разделе
+                «Интеграции», и проверки пойдут по реальным данным ЕГРЮЛ.') }}
+{% endif %}
+
+<div class="grid c4">
+  <div class="card kpi">
+    <div class="label">Проверка пройдена</div>
+    <div class="value pos">{{ counters.passed | num }}</div>
+    <div class="hint">можно выгружать в 1С</div>
+  </div>
+  <div class="card kpi">
+    <div class="label">С замечаниями</div>
+    <div class="value" style="color: var(--warn)">{{ counters.warning | num }}</div>
+    <div class="hint">работа с осторожностью</div>
+  </div>
+  <div class="card kpi">
+    <div class="label">Отказано</div>
+    <div class="value neg">{{ counters.rejected | num }}</div>
+    <div class="hint">выгрузка в 1С заблокирована</div>
+  </div>
+  <div class="card kpi">
+    <div class="label">Не проверялись</div>
+    <div class="value">{{ counters.not_checked | num }}</div>
+    <div class="hint">
+      {% if counters.error %}ошибок проверки: {{ counters.error }}{% else %}срок перепроверки: {{ settings.focus_recheck_days }} дн.{% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="grid side">
+  <div class="card">
+    <div class="card-head">
+      <h2>История проверок</h2>
+      <div class="spacer"></div>
+    </div>
+    <form class="filters auto" method="get" action="/kyc">
+      <div class="field grow">
+        <label>Поиск</label>
+        <input name="q" value="{{ search }}" placeholder="ИНН или название контрагента">
+      </div>
+      <div class="field">
+        <label>Результат</label>
+        <select name="status">
+          <option value="">Все</option>
+          {% for code, label in KYC_STATUSES.items() %}
+            <option value="{{ code }}" {{ 'selected' if status == code }}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button class="btn" type="submit">Найти</button>
+    </form>
+
+    {% if checks %}
+      <div class="table-wrap">
+        <table class="t">
+          <thead><tr>
+            <th>Дата</th><th>Контрагент</th><th>ИНН</th>
+            <th>Результат</th><th>Риск</th><th>Заключение</th>
+          </tr></thead>
+          <tbody>
+            {% for check in checks %}
+              <tr>
+                <td class="nowrap sub">
+                  <a href="/kyc/{{ check.id }}">{{ check.checked_at | rudatetime }}</a>
+                  {% if check.is_stub %}<div class="sub">заглушка</div>{% endif %}
+                </td>
+                <td><a href="/partners/{{ check.partner_id }}">{{ check.partner.name }}</a></td>
+                <td class="mono sub">{{ check.inn }}</td>
+                <td>{{ kyc_badge(check.status) }}</td>
+                <td>{{ risk_badge(check.risk) }}</td>
+                <td class="sub">{{ check.summary | truncate(90) }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      {{ empty('Проверок ещё не было. Откройте карточку контрагента и нажмите «Проверить в Фокусе».', '⛨') }}
+    {% endif %}
+  </div>
+
+  <div>
+    <div class="card">
+      <div class="card-head">
+        <h2>Требуют проверки</h2>
+        <div class="spacer"></div>
+        <span class="badge {{ 'warn' if stale_count }}">{{ stale_count }}</span>
+      </div>
+      {% if stale %}
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>Контрагент</th><th>Статус</th></tr></thead>
+            <tbody>
+              {% for partner in stale %}
+                <tr>
+                  <td>
+                    <a href="/partners/{{ partner.id }}">{{ partner.name }}</a>
+                    <div class="sub mono">{{ partner.inn or 'без ИНН' }}</div>
+                  </td>
+                  <td>
+                    {{ kyc_badge(partner.kyc_status) }}
+                    {% if partner.kyc_checked_at %}
+                      <div class="sub">{{ partner.kyc_checked_at | rudate }}</div>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% if stale_count > stale | length %}
+          <div class="card-body sub">…и ещё {{ stale_count - (stale | length) }}</div>
+        {% endif %}
+      {% else %}{{ empty('Все проверки актуальны', '✓') }}{% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card-body sub">
+        Контрагент попадает в 1С только со статусом «Проверка пройдена» или
+        «Есть замечания». При отказе выгрузка блокируется — задача в очереди
+        обмена помечается как пропущенная с указанием причины.
+        <div style="margin-top:10px">
+          <a class="btn btn-sm" href="/kyc/rules">Настроить правила</a>
+          <a class="btn btn-sm" href="/integrations">Ключ доступа</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

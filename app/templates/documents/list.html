@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% from "_macros.html" import empty %}
+
+{% block content %}
+<div class="card">
+  <form class="filters auto" method="get" action="/documents">
+    <div class="field">
+      <label>Тип документа</label>
+      <select name="type">
+        <option value="">Все</option>
+        {% for code, label in DOC_TYPES.items() %}
+          <option value="{{ code }}" {{ 'selected' if doc_type == code }}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button class="btn" type="submit">Показать</button>
+  </form>
+
+  {% if rows %}
+    <div class="table-wrap">
+      <table class="t">
+        <thead><tr>
+          <th>Номер</th><th>Тип</th><th>Дата</th><th>Контрагент</th>
+          <th>Сделка</th><th class="r">Сумма</th><th class="r">В т.ч. НДС</th><th></th>
+        </tr></thead>
+        <tbody>
+          {% for doc in rows %}
+            <tr>
+              <td class="mono strong"><a href="/documents/{{ doc.id }}">{{ doc.number }}</a></td>
+              <td>{{ DOC_TYPES.get(doc.doc_type, doc.doc_type) }}</td>
+              <td class="nowrap sub">{{ doc.date | rudate }}</td>
+              <td><a href="/partners/{{ doc.partner_id }}">{{ doc.partner.name }}</a></td>
+              <td class="mono">
+                {% if doc.deal %}<a href="/deals/{{ doc.deal_id }}">{{ doc.deal.number }}</a>{% else %}—{% endif %}
+              </td>
+              <td class="r strong">{{ doc.total | money }}</td>
+              <td class="r sub">
+                {{ (doc.total * doc.vat_rate / (100 + doc.vat_rate)) | money }}
+              </td>
+              <td class="r">
+                <form method="post" action="/documents/{{ doc.id }}/delete"
+                      data-confirm="Удалить документ {{ doc.number }}?">
+                  <button class="btn btn-sm btn-danger" type="submit">×</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {{ empty('Документов нет. Они формируются из карточки сделки.', '▣') }}
+  {% endif %}
+</div>
+{% endblock %}

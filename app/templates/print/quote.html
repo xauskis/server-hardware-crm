@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="print-bar no-print">
+  <button class="btn btn-primary" onclick="window.print()">Печать / Сохранить в PDF</button>
+  {% if document.deal_id %}<a class="btn" href="/deals/{{ document.deal_id }}">К сделке</a>{% endif %}
+  <a class="btn" href="/documents">Все документы</a>
+</div>
+
+<div class="paper">
+  {% set s = d.seller %}
+  {% set b = d.buyer %}
+
+  <table>
+    <tr>
+      <td style="vertical-align: top">
+        <strong style="font-size: 15px">{{ s.name }}</strong><br>
+        <span class="req">
+          {{ s.address }}{% if s.phone %}<br>тел. {{ s.phone }}{% endif %}
+          {%- if s.email %} · {{ s.email }}{% endif %}
+        </span>
+      </td>
+      <td class="r" style="vertical-align: top; width: 40%">
+        <span class="req">
+          ИНН {{ s.inn }}{% if s.kpp %} / КПП {{ s.kpp }}{% endif %}
+        </span>
+      </td>
+    </tr>
+  </table>
+
+  <div class="rule"></div>
+
+  <h1 class="c">Коммерческое предложение № {{ document.number }}</h1>
+  <p class="c req" style="margin-top: 0">от {{ document.date | rulongdate }}</p>
+
+  <table style="margin: 14px 0">
+    <tr>
+      <td style="width:70px; vertical-align: top">Кому:</td>
+      <td><strong>{{ b.full_name or b.name }}</strong></td>
+    </tr>
+    {% if d.deal_title %}
+      <tr><td style="vertical-align: top">Предмет:</td><td>{{ d.deal_title }}</td></tr>
+    {% endif %}
+  </table>
+
+  <p>Благодарим за интерес к нашему оборудованию. Предлагаем следующую конфигурацию:</p>
+
+  <table class="bordered">
+    <thead>
+      <tr>
+        <th style="width:34px">№</th>
+        <th>Наименование и характеристики</th>
+        <th style="width:52px">Кол-во</th>
+        <th style="width:90px">Цена, ₽</th>
+        <th style="width:100px">Сумма, ₽</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in d['items'] %}
+        <tr>
+          <td class="c">{{ item.n }}</td>
+          <td>
+            <strong>{{ item.name }}</strong>
+            {% if item.part_number %}<div class="req">Part number: {{ item.part_number }}</div>{% endif %}
+            {% if item.discount_pct %}<div class="req">Скидка {{ item.discount_pct }}%</div>{% endif %}
+          </td>
+          <td class="c">{{ item.qty }} {{ item.unit }}</td>
+          <td class="r">{{ item.price | money }}</td>
+          <td class="r">{{ item.total | money }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr>
+        <td colspan="4" class="r"><strong>Итого, в том числе НДС {{ d.vat_rate }}% ({{ d.vat | money }} ₽):</strong></td>
+        <td class="r"><strong>{{ d.total | money }}</strong></td>
+      </tr>
+    </tfoot>
+  </table>
+
+  <p style="margin-top: 8px"><strong>{{ d.total_words }}</strong></p>
+
+  <div class="rule"></div>
+
+  <p><strong>Условия</strong></p>
+  <table>
+    <tr><td style="width:190px">Срок действия предложения:</td>
+        <td>до {{ d.valid_until | rulongdate }}</td></tr>
+    <tr><td>Наличие:</td><td>уточняется на дату оплаты, оборудование резервируется под заказ</td></tr>
+    <tr><td>Гарантия:</td><td>предоставляется на каждую единицу оборудования, срок указан в гарантийном талоне</td></tr>
+    <tr><td>Оплата:</td><td>безналичный расчёт по счёту</td></tr>
+    <tr><td>Доставка:</td><td>самовывоз со склада либо транспортной компанией за счёт покупателя</td></tr>
+  </table>
+
+  <div class="sig">
+    <div class="line">
+      <div class="ln"></div>
+      <div class="cap">{{ d.director or 'Руководитель' }}</div>
+    </div>
+    <div class="line" style="flex: 2"></div>
+  </div>
+</div>
+{% endblock %}

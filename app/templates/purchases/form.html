@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+{% from "_macros.html" import po_badge, product_datalist, product_key, empty %}
+
+{% set locked = order and order.status in ('received', 'cancelled') %}
+
+{% block crumbs %}<div class="crumbs"><a href="/purchases">Заказы поставщикам</a></div>{% endblock %}
+
+{% block actions %}
+  {% if order %}
+    {{ po_badge(order.status) }}
+    {% if order.status in ('sent', 'partial', 'draft') %}
+      <a class="btn btn-ok" href="/purchases/{{ order.id }}/receive">Оприходовать</a>
+    {% endif %}
+    {% if order.status == 'draft' %}
+      <form method="post" action="/purchases/{{ order.id }}/status" style="display:inline">
+        <input type="hidden" name="status" value="sent">
+        <button class="btn" type="submit">Отправлен поставщику</button>
+      </form>
+    {% endif %}
+    {% if not locked %}
+      <form method="post" action="/purchases/{{ order.id }}/status" style="display:inline"
+            data-confirm="Отменить заказ?">
+        <input type="hidden" name="status" value="cancelled">
+        <button class="btn btn-danger" type="submit">Отменить</button>
+      </form>
+    {% endif %}
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+<form method="post" action="{{ ('/purchases/' ~ order.id) if order else '/purchases/new' }}">
+  <div class="grid side">
+    <div>
+      <div class="card">
+        <div class="card-head"><h2>{{ order.number if order else 'Новый заказ поставщику' }}</h2></div>
+        <div class="card-body">
+          <div class="grid c2" style="gap:12px">
+            <div class="field">
+              <label>Поставщик *</label>
+              <select name="supplier_id" required {{ 'disabled' if locked }}>
+                <option value="">— выберите поставщика —</option>
+                {% for s in suppliers %}
+                  <option value="{{ s.id }}" {{ 'selected' if order and order.supplier_id == s.id }}>{{ s.name }}</option>
+                {% endfor %}
+              </select>
+              {% if not suppliers %}
+                <div class="hint">Нет контрагентов с ролью поставщика — <a href="/partners/new">добавьте</a>.</div>
+              {% endif %}
+            </div>
+            <div class="field">
+              <label>Склад поступления *</label>
+              <select name="warehouse_id" required {{ 'disabled' if locked }}>
+                {% for w in warehouses %}
+                  <option value="{{ w.id }}" {{ 'selected' if order and order.warehouse_id == w.id }}>{{ w.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <div class="grid c2" style="gap:12px">
+            <div class="field">
+              <label>Дата заказа</label>
+              <input type="date" name="date" {{ 'readonly' if locked }}
+                     value="{{ (order.date if order else today()) | isodate }}">
+            </div>
+            <div class="field">
+              <label>Ожидаемая поставка</label>
+              <input type="date" name="expected_date" {{ 'readonly' if locked }}
+                     value="{{ order.expected_date | isodate if order }}">
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Примечание</label>
+            <textarea name="note" style="min-height:56px" {{ 'readonly' if locked }}>{{ order.note if order }}</textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Позиции заказа</h2>
+          <div class="spacer"></div>
+          {% if not locked %}<button class="btn btn-sm add-row" type="button">+ Позиция</button>{% endif %}
+        </div>
+
+        {% if locked %}
+          <div class="table-wrap">
+            <table class="t">
+              <thead><tr><th>Позиция</th><th class="r">Заказано</th><th class="r">Получено</th>
+                         <th class="r">Цена</th><th class="r">Сумма</th></tr></thead>
+              <tbody>
+                {% for item in order.items %}
+                  <tr>
+                    <td><a href="/catalog/{{ item.product_id }}">{{ item.product.display }}</a></td>
+                    <td class="r">{{ item.qty }}</td>
+                    <td class="r {{ 'ok-text' if item.qty_received >= item.qty }}">{{ item.qty_received }}</td>
+                    <td class="r">{{ item.price | money }}</td>
+                    <td class="r strong">{{ (item.price * item.qty) | money }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+              <tfoot><tr><td colspan="4">Итого</td><td class="r">{{ order.amount | money }}</td></tr></tfoot>
+            </table>
+          </div>
+        {% else %}
+          <div class="table-wrap">
+            <table class="items" id="po-items" data-template="po-row" data-add=".add-row">
+              <thead><tr>
+                <th style="width:48%">Позиция</th>
+                <th style="width:12%">Кол-во</th>
+                <th style="width:12%">Получено</th>
+                <th style="width:16%">Цена, ₽</th>
+                <th style="width:16%" class="r">Сумма</th>
+                <th style="width:36px"></th>
+              </tr></thead>
+              <tbody>
+                {% if order %}
+                  {% for item in order.items %}
+                    <tr>
+                      <td>
+                        <input class="pick" list="product-list" value="{{ product_key(item.product) }}">
+                        <input type="hidden" class="pick-id" name="item_product_id" value="{{ item.product_id }}">
+                      </td>
+                      <td><input class="f-qty r" name="item_qty" type="number" min="1" value="{{ item.qty }}"></td>
+                      <td class="r sub">{{ item.qty_received }}</td>
+                      <td><input class="f-price r" name="item_price" value="{{ item.price }}" data-touched="1"></td>
+                      <td class="line-total r strong">—</td>
+                      <td><button class="del" type="button" title="Удалить">×</button></td>
+                    </tr>
+                  {% endfor %}
+                {% endif %}
+              </tbody>
+            </table>
+          </div>
+          <div class="items-foot">
+            <span class="sub">Цены закупочные — из них считается себестоимость при поступлении.</span>
+            <div class="spacer"></div>
+            <span class="items-total">0,00 ₽</span>
+            <button class="btn btn-primary" type="submit">
+              {{ 'Сохранить' if order else 'Создать заказ' }}
+            </button>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div>
+      {% if order %}
+        <div class="card kpi">
+          <div class="label">Сумма заказа</div>
+          <div class="value">{{ order.amount | money0 }} ₽</div>
+          <div class="hint">
+            {{ order.items | sum(attribute='qty_received') }} из
+            {{ order.items | sum(attribute='qty') }} ед. получено
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>Поступления</h2></div>
+          {% if receipts %}
+            <table class="t">
+              <tbody>
+                {% for r in receipts %}
+                  <tr>
+                    <td><a href="/purchases/receipts/{{ r.id }}">{{ r.number }}</a>
+                        <div class="sub">{{ r.date | rudate }}</div></td>
+                    <td class="r">{{ r.amount | money0 }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          {% else %}
+            <div class="card-body sub">По заказу ещё ничего не пришло.</div>
+          {% endif %}
+        </div>
+
+        {% if order.status == 'draft' and not order.items | sum(attribute='qty_received') %}
+          <form method="post" action="/purchases/{{ order.id }}/delete"
+                data-confirm="Удалить заказ {{ order.number }}?">
+            <button class="btn btn-danger" type="submit" style="width:100%">Удалить заказ</button>
+          </form>
+        {% endif %}
+      {% else %}
+        <div class="card">
+          <div class="card-body sub">
+            Заказ — это план закупки. На складе ничего не меняется, пока вы
+            не проведёте поступление: там указываются фактические серийные
+            номера, состояние и гарантия.
+          </div>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</form>
+
+{{ product_datalist(products) }}
+
+<template id="po-row">
+  <tr>
+    <td>
+      <input class="pick" list="product-list" placeholder="Артикул или название">
+      <input type="hidden" class="pick-id" name="item_product_id">
+    </td>
+    <td><input class="f-qty r" name="item_qty" type="number" min="1" value="1"></td>
+    <td class="r sub">0</td>
+    <td><input class="f-price r" name="item_price" value="0.00"></td>
+    <td class="line-total r strong">—</td>
+    <td><button class="del" type="button" title="Удалить">×</button></td>
+  </tr>
+</template>
+{% endblock %}

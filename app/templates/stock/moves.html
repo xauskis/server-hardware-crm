@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% from "_macros.html" import move_badge, empty %}
+
+{% block content %}
+<div class="card">
+  <form class="filters auto" method="get" action="/stock/moves">
+    <div class="field">
+      <label>С даты</label>
+      <input type="date" name="from" value="{{ date_from | isodate }}">
+    </div>
+    <div class="field">
+      <label>По дату</label>
+      <input type="date" name="to" value="{{ date_to | isodate }}">
+    </div>
+    <div class="field">
+      <label>Тип операции</label>
+      <select name="type">
+        <option value="">Все</option>
+        {% for code, label in MOVE_TYPES.items() %}
+          <option value="{{ code }}" {{ 'selected' if move_type == code }}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label>Склад</label>
+      <select name="warehouse">
+        <option value="">Все</option>
+        {% for w in warehouses %}
+          <option value="{{ w.id }}" {{ 'selected' if w.id == warehouse_id }}>{{ w.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button class="btn" type="submit">Показать</button>
+  </form>
+
+  {% if rows %}
+    <div class="table-wrap">
+      <table class="t">
+        <thead><tr>
+          <th>Дата</th><th>Операция</th><th>Позиция</th><th>S/N</th>
+          <th>Откуда</th><th>Куда</th><th class="r">Кол-во</th>
+          <th class="r">Себест. ед.</th><th>Основание</th>
+        </tr></thead>
+        <tbody>
+          {% for move in rows %}
+            <tr>
+              <td class="nowrap sub">{{ move.doc_date | rudate }}</td>
+              <td>{{ move_badge(move.move_type) }}</td>
+              <td><a href="/catalog/{{ move.product_id }}">{{ move.product.display }}</a></td>
+              <td class="mono">
+                {% if move.serial_unit %}
+                  <a href="/stock/units/{{ move.serial_unit_id }}">{{ move.serial_unit.serial_number }}</a>
+                {% else %}—{% endif %}
+              </td>
+              <td class="sub">{{ move.warehouse_from.name if move.warehouse_from else '—' }}</td>
+              <td class="sub">{{ move.warehouse_to.name if move.warehouse_to else '—' }}</td>
+              <td class="r strong">{{ move.qty }}</td>
+              <td class="r">{{ move.cost | money }}</td>
+              <td class="sub">
+                {% if move.ref_type == 'deal' %}<a href="/deals/{{ move.ref_id }}">{{ move.comment }}</a>
+                {% elif move.ref_type == 'assembly' or move.ref_type == 'disassembly' %}<a href="/assembly/{{ move.ref_id }}">{{ move.comment }}</a>
+                {% elif move.ref_type == 'receipt' %}<a href="/purchases/receipts/{{ move.ref_id }}">{{ move.comment }}</a>
+                {% else %}{{ move.comment or '—' }}{% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if rows | length == 500 %}
+      <div class="card-body sub">Показаны первые 500 записей — сузьте период.</div>
+    {% endif %}
+  {% else %}
+    {{ empty('За выбранный период движений не было', '⇄') }}
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% from "_macros.html" import condition_badge %}
+
+{% block crumbs %}<div class="crumbs"><a href="/purchases/receipts">Поступления</a></div>{% endblock %}
+
+{% block content %}
+<div class="grid side">
+  <div class="card">
+    <div class="card-head"><h2>Состав поступления</h2></div>
+    <div class="table-wrap">
+      <table class="t">
+        <thead><tr>
+          <th>Позиция</th><th>Состояние</th><th class="r">Кол-во</th>
+          <th class="r">Цена</th><th class="r">Сумма</th><th>Серийные номера</th>
+        </tr></thead>
+        <tbody>
+          {% for item in receipt.items %}
+            <tr>
+              <td>
+                <a href="/catalog/{{ item.product_id }}">{{ item.product.display }}</a>
+                <div class="sub mono">{{ item.product.sku }}</div>
+              </td>
+              <td>{{ condition_badge(item.condition) }}
+                  {% if item.warranty_months %}<div class="sub">гарантия {{ item.warranty_months }} мес.</div>{% endif %}</td>
+              <td class="r strong">{{ item.qty }}</td>
+              <td class="r">{{ item.price | money }}</td>
+              <td class="r strong">{{ (item.price * item.qty) | money }}</td>
+              <td class="sub mono" style="white-space: pre-wrap; max-width: 260px">{{ item.serials_raw or '—' }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot><tr><td colspan="4">Итого</td><td class="r">{{ receipt.amount | money }}</td><td></td></tr></tfoot>
+      </table>
+    </div>
+  </div>
+
+  <div>
+    <div class="card">
+      <div class="card-head"><h2>{{ receipt.number }}</h2></div>
+      <div class="card-body">
+        <dl class="dl">
+          <dt>Дата</dt><dd>{{ receipt.date | rudate }}</dd>
+          <dt>Поставщик</dt>
+          <dd>{% if receipt.supplier %}<a href="/partners/{{ receipt.supplier_id }}">{{ receipt.supplier.name }}</a>{% else %}—{% endif %}</dd>
+          <dt>Склад</dt><dd>{{ receipt.warehouse.name }}</dd>
+          <dt>Заказ</dt>
+          <dd>{% if receipt.order %}<a href="/purchases/{{ receipt.order_id }}">{{ receipt.order.number }}</a>{% else %}без заказа{% endif %}</dd>
+          <dt>Документ</dt><dd>{{ receipt.note or '—' }}</dd>
+          <dt>Сумма</dt><dd class="strong">{{ receipt.amount | money }} ₽</dd>
+          <dt>Проведено</dt><dd class="sub">{{ receipt.created_at | rudatetime }}</dd>
+        </dl>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-body btn-row">
+        <a class="btn btn-sm" href="/stock">К остаткам</a>
+        <a class="btn btn-sm" href="/stock/moves">Журнал движений</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
